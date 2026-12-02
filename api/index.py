@@ -36,4 +36,4 @@ def application(environ, start_response):
 if os.environ.get("VERCEL_RUN_MIGRATIONS", "").lower() == "true":
     from django.core.management import call_command
 
-    call_command("migrate", interactive=False)
+    call_command("migrate", interactive=False, verbosity=2)

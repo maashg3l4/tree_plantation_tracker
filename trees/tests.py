@@ -1,3 +1,4 @@
+from importlib import import_module
 import hashlib
 import json
 import re
@@ -8,12 +9,14 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
+from django.apps import apps
 from django.contrib.auth.models import User
 from django import forms
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase, override_settings
+from django.db import connection
+from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
@@ -582,6 +585,33 @@ class ProfileSettingsTests(TestCase):
         response = self.client.get('/page-that-does-not-exist/')
         self.assertEqual(response.status_code, 404)
         self.assertContains(response, 'Looks like this page wandered off.', status_code=404)
+
+
+class AppearanceSchemaRepairMigrationTests(TransactionTestCase):
+    def test_repairs_missing_appearance_columns_idempotently(self):
+        migration = import_module("trees.migrations.0018_repair_appearance_columns")
+        fields = (
+            (Profile, "appearance_preferences"),
+            (Tree, "color_tag"),
+        )
+
+        with connection.schema_editor() as schema_editor:
+            for model, field_name in fields:
+                schema_editor.remove_field(model, model._meta.get_field(field_name))
+
+        with connection.schema_editor() as schema_editor:
+            migration.repair_appearance_columns(apps, schema_editor)
+            migration.repair_appearance_columns(apps, schema_editor)
+
+        for model, field_name in fields:
+            with connection.cursor() as cursor:
+                columns = {
+                    column.name
+                    for column in connection.introspection.get_table_description(
+                        cursor, model._meta.db_table
+                    )
+                }
+            self.assertIn(model._meta.get_field(field_name).column, columns)
 
 
 class TreeComposerTests(TestCase):
