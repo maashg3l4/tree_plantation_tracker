@@ -139,6 +139,9 @@ upgrade a plan if you do not accept that risk.
    `CSRF_TRUSTED_ORIGINS` with your exact `https://` site origin if you add a
    custom domain. Do not enable a paid provider feature solely to follow this
    guide.
+   Image forms prepare oversized photos in the browser so their request stays
+   below Vercel Functions' 4.5 MB request-body limit. This does not raise that
+   limit for large non-image uploads such as videos.
 4. Each Vercel build runs `collectstatic` so the shared navigation, footer, and
    other static assets are included in the deployment. Deploy the connected
    branch from Vercel. For an empty database, temporarily

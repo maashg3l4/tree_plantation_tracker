@@ -155,6 +155,13 @@ class ProfileSettingsTests(TestCase):
         appearance = self.client.get('/settings/appearance/')
         self.assertContains(appearance, 'data-theme-choice="system"')
 
+    def test_profile_settings_loads_client_image_upload_preparation(self):
+        response = self.client.get('/settings/profile/')
+
+        self.assertContains(response, 'trees/image-upload.js?v=1')
+        self.assertContains(response, 'data-image-upload-preparing=')
+        self.assertContains(response, 'data-image-upload-error=')
+
     def test_account_form_saves_only_account_and_language_fields(self):
         response = self.client.post(
             '/settings/account/',
@@ -1102,11 +1109,12 @@ class CommunityCoreTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/javascript")
         self.assertTrue(response["Cache-Control"].startswith("max-age=0"))
-        self.assertContains(response, 'const CACHE_NAME = "tree-garden-v11"')
+        self.assertContains(response, 'const CACHE_NAME = "tree-garden-v13"')
         self.assertContains(response, '"/static/trees/bootstrap.min.css?v=2"')
         self.assertContains(response, '"/static/trees/footer.css?v=7"')
         self.assertContains(response, '"/static/trees/custom-overrides.css?v=8"')
         self.assertContains(response, '"/static/trees/page-navigation.js?v=1"')
+        self.assertContains(response, '"/static/trees/image-upload.js?v=1"')
         self.assertContains(response, '"/static/trees/navigation.css?v=1"')
 
     def test_offline_page_cache_opt_in_is_limited_to_anonymous_requests(self):

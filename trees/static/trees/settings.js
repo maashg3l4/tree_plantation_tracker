@@ -56,6 +56,18 @@
         updateDirtyState();
     });
 
+    window.addEventListener('canopy:image-upload-failed', (event) => {
+        submitting = false;
+        const form = event.detail?.form;
+        const saveButton = form?.querySelector('[data-save-button]');
+        if (!saveButton) return;
+        if (saveButton.dataset.originalText) {
+            saveButton.textContent = saveButton.dataset.originalText;
+            delete saveButton.dataset.originalText;
+        }
+        saveButton.disabled = !formIsDirty(form);
+    });
+
     document.querySelectorAll('.settings-form textarea[maxlength]').forEach((textarea) => {
         const counter = document.createElement('span');
         counter.className = 'settings-character-count';

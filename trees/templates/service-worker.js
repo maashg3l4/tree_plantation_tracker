@@ -1,4 +1,4 @@
-const CACHE_NAME = "tree-garden-v11";
+const CACHE_NAME = "tree-garden-v13";
 const APP_SHELL = [
   "/static/trees/bootstrap.min.css?v=2",
   "/static/trees/app.css?v=9",
@@ -11,6 +11,7 @@ const APP_SHELL = [
   "/static/trees/footer.js?v=1",
   "/static/trees/micro-interactions.js?v=2",
   "/static/trees/page-navigation.js?v=1",
+  "/static/trees/image-upload.js?v=1",
   "/static/trees/app.js?v=1",
   "/static/trees/icons/garden.svg",
   "/static/trees/manifest.webmanifest",

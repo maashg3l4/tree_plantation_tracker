@@ -35,7 +35,10 @@
     <script src="{% static 'trees/micro-interactions.js' %}?v=2" defer></script>
     <script src="{% static 'trees/page-navigation.js' %}?v=1" defer></script>
 </head>
-<body data-navigation-loading-label="{% trans 'Loading section' %}">
+<body
+    data-navigation-loading-label="{% trans 'Loading section' %}"
+    data-image-upload-preparing="{% trans 'Preparing your images for upload…' %}"
+    data-image-upload-error="{% trans 'Canopy couldn’t prepare these images for upload. Try fewer images or another format.' %}">
 <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="icon-planted" viewBox="0 0 24 24"><path d="M12 20v-8m0 2c-4.5 0-7-2.5-7-7 4.5 0 7 2.5 7 7Zm0-3c0-4.5 2.5-7 7-7 0 4.5-2.5 7-7 7Z"/></symbol>
     <symbol id="icon-inspiring" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Zm7 12 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15ZM5 3l.8 1.7L7.5 5.5l-1.7.8L5 8l-.8-1.7-1.7-.8 1.7-.8L5 3Z"/></symbol>
@@ -82,5 +85,6 @@
     }
 </script>
 {% block page_scripts %}{% endblock %}
+<script src="{% static 'trees/image-upload.js' %}?v=1" defer></script>
 </body>
 </html>
