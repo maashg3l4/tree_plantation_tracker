@@ -12,6 +12,16 @@ msgstr "অনুসরণ করুন"
 msgid "Loading section"
 msgstr "বিভাগ লোড হচ্ছে"
 
+msgid "Preparing your images for upload…"
+msgstr "আপনার ছবিগুলো আপলোডের জন্য প্রস্তুত করা হচ্ছে…"
+
+msgid ""
+"Canopy couldn’t prepare these images for upload. Try fewer images or another"
+" format."
+msgstr ""
+"Canopy ছবিগুলো আপলোডের জন্য প্রস্তুত করতে পারেনি। কম ছবি বা অন্য ফরম্যাট "
+"চেষ্টা করুন।"
+
 msgid "Marketplace pages"
 msgstr "মার্কেটপ্লেসের পৃষ্ঠা"
 
