@@ -1,0 +1,12 @@
+{% load i18n %}
+<div class="canopy-motion-backdrop" id="canopy-share-sheet" data-share-sheet hidden>
+  <section class="canopy-motion-sheet" role="dialog" aria-modal="true" aria-labelledby="canopy-share-title">
+    <div class="canopy-motion-sheet-handle" data-sheet-handle aria-hidden="true"></div>
+    <button class="canopy-icon-button canopy-motion-sheet-close" type="button" data-motion-sheet-close aria-label="{% trans 'Close' %}">×</button>
+    <h2 id="canopy-share-title">{% trans "Share this tree story" %}</h2>
+    <div class="canopy-share-actions">
+      <button class="secondary-action" type="button" data-share-native data-share-url="" data-copied-label="{% trans 'Link copied' %}">{% trans "Share with an app" %}</button>
+      <button class="secondary-action" type="button" data-share-copy data-share-url="" data-copied-label="{% trans 'Link copied' %}">{% trans "Copy link" %}</button>
+    </div>
+  </section>
+</div>

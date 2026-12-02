@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Choose a tree to log care | Canopy" %}{% endblock %}
+{% block content %}
+<main class="phase4-page">
+  <header class="phase4-heading"><p class="eyebrow">{% trans "Grove care" %}</p><h1>{% trans "Which tree did you care for?" %}</h1><p>{% trans "Choose one of your trees to record watering or another care update." %}</p></header>
+  <section class="care-tree-picker" aria-label="{% trans 'Your trees' %}">
+    {% for tree in trees %}
+      <a class="care-tree-choice" href="{% url 'add_health_log' tree.pk %}"><span><strong>{{ tree.name }}</strong><small>{{ tree.species|default:_("Tree") }}{% if tree.location %} · {{ tree.location }}{% endif %}</small></span><span aria-hidden="true">→</span></a>
+    {% empty %}
+      <div class="phase4-empty"><p>{% trans "Add a tree before logging its care." %}</p><a class="primary-action" href="{% url 'add_tree' %}">{% trans "Add a tree" %}</a></div>
+    {% endfor %}
+  </section>
+</main>
+{% endblock %}

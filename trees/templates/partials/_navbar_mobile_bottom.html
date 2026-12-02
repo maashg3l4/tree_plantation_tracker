@@ -1,6 +1,7 @@
 {% load i18n %}
+{% if user.is_authenticated %}
 <nav class="canopy-bottom-nav" aria-label="{% trans 'Main navigation' %}">
-    <a class="canopy-bottom-item{% if request.resolver_match.url_name == 'tree_list' or request.resolver_match.url_name == 'home' %} is-active{% endif %}" href="{% url 'tree_list' %}"{% if request.resolver_match.url_name == 'tree_list' or request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>
+    <a class="canopy-bottom-item{% if request.resolver_match.url_name == 'tree_list' %} is-active{% endif %}" href="{% url 'tree_list' %}"{% if request.resolver_match.url_name == 'tree_list' %} aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg><span>{% trans "Home" %}</span>
     </a>
     <a class="canopy-bottom-item{% if request.resolver_match.url_name == 'discover' %} is-active{% endif %}" href="{% url 'discover' %}"{% if request.resolver_match.url_name == 'discover' %} aria-current="page"{% endif %}>
@@ -12,7 +13,23 @@
     <a class="canopy-bottom-item{% if request.resolver_match.url_name == 'notifications' %} is-active{% endif %}" href="{% url 'notifications' %}"{% if request.resolver_match.url_name == 'notifications' %} aria-current="page"{% endif %}>
         <span class="canopy-notification-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4"/></svg>{% if mobile_unread_notifications %}<span class="canopy-notification-badge">{{ mobile_unread_notifications }}</span>{% endif %}</span><span>{% trans "Alerts" %}</span>
     </a>
-    <a class="canopy-bottom-item{% if request.resolver_match.url_name == 'user_profile' or request.resolver_match.url_name == 'profile' %} is-active{% endif %}" href="{% if user.is_authenticated %}{% url 'user_profile' user.username %}{% else %}{% url 'login' %}{% endif %}"{% if request.resolver_match.url_name == 'user_profile' or request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}>
+    <a class="canopy-bottom-item{% if request.resolver_match.url_name == 'user_profile' and request.resolver_match.kwargs.username == user.username or request.resolver_match.url_name == 'profile' %} is-active{% endif %}" href="{% url 'user_profile' user.username %}"{% if request.resolver_match.url_name == 'user_profile' and request.resolver_match.kwargs.username == user.username or request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>{% trans "Profile" %}</span>
     </a>
 </nav>
+{% else %}
+<nav class="canopy-bottom-nav canopy-bottom-nav--logged-out" aria-label="{% trans 'Main navigation' %}">
+    <a class="canopy-bottom-item{% if request.resolver_match.url_name == 'home' %} is-active{% endif %}" href="{% url 'home' %}"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9m0 3C7 15 4 12 4 6c5 0 8 3 8 9Zm0-4c0-5 3-8 8-8 0 5-3 8-8 8Z"/></svg><span>{% trans "Explore" %}</span>
+    </a>
+    <a class="canopy-bottom-item{% if request.resolver_match.url_name == 'discover' %} is-active{% endif %}" href="{% url 'discover' %}"{% if request.resolver_match.url_name == 'discover' %} aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4m-7-8 5 2-2 5-3-7Z"/></svg><span>{% trans "Discover" %}</span>
+    </a>
+    <a class="canopy-bottom-item{% if request.resolver_match.url_name == 'daily_challenges' %} is-active{% endif %}" href="{% url 'daily_challenges' %}"{% if request.resolver_match.url_name == 'daily_challenges' %} aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8m-4-4v4m-5-17h10v5a5 5 0 0 1-10 0V4Zm0 2H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4"/></svg><span>{% trans "Challenges" %}</span>
+    </a>
+    <a class="canopy-bottom-item{% if request.resolver_match.url_name == 'login' %} is-active{% endif %}" href="{% url 'login' %}{% if request.resolver_match.url_name != 'login' %}?next={{ request.get_full_path|urlencode }}{% endif %}"{% if request.resolver_match.url_name == 'login' %} aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5m5 5H3"/></svg><span>{% trans "Log in" %}</span>
+    </a>
+</nav>
+{% endif %}

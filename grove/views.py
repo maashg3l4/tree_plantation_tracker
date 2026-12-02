@@ -35,8 +35,22 @@ from trees.ai_services import AIServiceError, analyze_tree_health, image_digest
 from trees.seo import build_seo
 
 
-@login_required
 def workspace(request):
+    if not request.user.is_authenticated:
+        return render(
+            request,
+            "grove/public_overview.html",
+            {
+                "seo": build_seo(
+                    request,
+                    title="Grove farm operations | Canopy",
+                    description=(
+                        "Explore Grove, Canopy’s farm operations workspace for mapping land, "
+                        "tracking tree batches, and coordinating field teams across Bangladesh."
+                    ),
+                ),
+            },
+        )
     memberships = (
         OrganizationMember.objects.filter(user=request.user)
         .select_related("org")

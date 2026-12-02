@@ -1,71 +1,60 @@
 document.addEventListener("DOMContentLoaded", () => {
-  document.addEventListener("click", (event) => {
-    const button = event.target.closest("button, .primary-action, .secondary-action");
-    if (button && !button.disabled) {
-      button.classList.remove("tap-feedback");
-      void button.offsetWidth;
-      button.classList.add("tap-feedback");
-    }
-  });
-
-  const cards = document.querySelectorAll(
-    ".tree-card, .profile-post-tile, .discover-person, .landing-impact > div, .audience-card, .landing-feature, .landing-join",
-  );
-  if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    cards.forEach((card) => card.classList.add("reveal-pending"));
-    const observer = new IntersectionObserver(
-      (entries) => entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-visible");
-          observer.unobserve(entry.target);
-        }
-      }),
-      { threshold: 0.08 },
-    );
-    cards.forEach((card) => observer.observe(card));
-  } else {
-    cards.forEach((card) => card.classList.add("is-visible"));
-  }
-
   let deferredPrompt;
   const prompt = document.getElementById("install-app-prompt");
   const installButton = document.getElementById("install-app-button");
   const dismissButton = document.getElementById("dismiss-install-button");
   const footerInstallButton = document.querySelector("[data-install-app]");
+  const installPromptDismissed = () => {
+    try {
+      return localStorage.getItem("install-prompt-dismissed") === "true";
+    } catch (error) {
+      console.warn("Install prompt preference could not be read.", error);
+      return false;
+    }
+  };
+  const hideInstallControls = () => {
+    if (footerInstallButton) {
+      footerInstallButton.disabled = true;
+      footerInstallButton.hidden = true;
+    }
+    if (prompt) prompt.hidden = true;
+  };
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     deferredPrompt = event;
-    if (footerInstallButton) footerInstallButton.disabled = false;
-    if (prompt && localStorage.getItem("install-prompt-dismissed") !== "true") {
+    if (footerInstallButton) {
+      footerInstallButton.disabled = false;
+      footerInstallButton.hidden = false;
+    }
+    if (prompt && !installPromptDismissed()) {
       prompt.hidden = false;
     }
   });
-  installButton?.addEventListener("click", async () => {
+  const requestInstall = async () => {
     if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
-    deferredPrompt = null;
-    prompt.hidden = true;
-    if (footerInstallButton) footerInstallButton.disabled = true;
-  });
-  footerInstallButton?.addEventListener("click", async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
-    deferredPrompt = null;
-    footerInstallButton.disabled = true;
-    if (prompt) prompt.hidden = true;
-  });
+    try {
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+    } catch (error) {
+      console.warn("Canopy could not open the installation prompt.", error);
+    } finally {
+      deferredPrompt = null;
+      hideInstallControls();
+    }
+  };
+  installButton?.addEventListener("click", requestInstall);
+  footerInstallButton?.addEventListener("click", requestInstall);
   window.addEventListener("appinstalled", () => {
     deferredPrompt = null;
-    if (footerInstallButton) {
-      footerInstallButton.disabled = true;
-      footerInstallButton.querySelector("span").textContent = "App installed";
-    }
+    hideInstallControls();
   });
   dismissButton?.addEventListener("click", () => {
     prompt.hidden = true;
-    localStorage.setItem("install-prompt-dismissed", "true");
+    try {
+      localStorage.setItem("install-prompt-dismissed", "true");
+    } catch (error) {
+      console.warn("Install prompt preference could not be saved.", error);
+    }
   });
 
   document.querySelectorAll("[data-follow-url]").forEach((button) => {

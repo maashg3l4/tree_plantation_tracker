@@ -5,7 +5,7 @@ import logging
 import re
 import uuid
 from datetime import timedelta
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
@@ -56,7 +56,12 @@ from .models import (
 )
 
 
-from .forms import TreeForm, HealthLogForm, TaskForm
+from .forms import TreeForm, HealthLogForm, TaskForm, TreeColorTagForm
+from .appearance import (
+    APPEARANCE_DEFAULTS,
+    normalize_appearance_preferences,
+    validate_appearance_preferences,
+)
 from .location_data import DISTRICTS, DIVISIONS
 from .forms_auth import EmailLoginForm, OnboardingForm, SignupForm
 from .forms_profile import ProfileForm, UserForm, PasswordChangeForm
@@ -623,6 +628,106 @@ def search(request):
     )
 
 
+@require_GET
+def command_suggestions(request):
+    query = request.GET.get("q", "").strip()[:80]
+    groups = []
+
+    def add_group(label, items):
+        if items:
+            groups.append({"label": gettext(label), "items": items})
+
+    if query:
+        public_trees = Tree.objects.filter(
+            publication_status="published",
+            moderation_status="visible",
+        )
+        tree_matches = public_trees.filter(
+            Q(name__icontains=query) | Q(species__icontains=query)
+        ).select_related("user").order_by("-published_at", "-updated_at")[:5]
+        add_group(
+            "Trees",
+            [
+                {
+                    "title": tree.name,
+                    "detail": tree.species or tree.user.username,
+                    "url": reverse("tree_detail", args=[tree.pk]),
+                }
+                for tree in tree_matches
+            ],
+        )
+
+        people = get_user_model().objects.filter(
+            Q(username__icontains=query)
+            | Q(first_name__icontains=query)
+            | Q(last_name__icontains=query)
+        ).select_related("profile").order_by("username")[:5]
+        add_group(
+            "People",
+            [
+                {
+                    "title": person.get_full_name() or person.username,
+                    "detail": f"@{person.username}",
+                    "url": reverse("user_profile", args=[person.username]),
+                }
+                for person in people
+            ],
+        )
+
+        species = (
+            public_trees.exclude(species="")
+            .filter(species__icontains=query)
+            .order_by("species")
+            .values_list("species", flat=True)
+            .distinct()[:5]
+        )
+        add_group(
+            "Species",
+            [
+                {
+                    "title": name,
+                    "detail": gettext("Search tree stories for this species"),
+                    "url": f"{reverse('search')}?{urlencode({'q': name})}",
+                }
+                for name in species
+            ],
+        )
+
+    add_tree_url = reverse("add_tree")
+    log_care_url = reverse("log_care")
+
+    def login_or_target(target):
+        if request.user.is_authenticated:
+            return target
+        return f"{reverse('login')}?{urlencode({'next': target})}"
+
+    action_options = [
+        {
+            "title": gettext("Log watering"),
+            "detail": gettext("Choose a tree and record its care"),
+            "url": login_or_target(log_care_url),
+        },
+        {
+            "title": gettext("Add a tree"),
+            "detail": gettext("Record a new planting"),
+            "url": login_or_target(add_tree_url),
+        },
+        {
+            "title": gettext("Switch theme"),
+            "detail": gettext("Toggle light or dark appearance"),
+            "action": "theme",
+        },
+    ]
+    if query:
+        action_options = [
+            item for item in action_options
+            if query.casefold() in item["title"].casefold()
+            or query.casefold() in item["detail"].casefold()
+        ]
+    add_group("Actions", action_options)
+    return JsonResponse({"groups": groups})
+
+
 @login_required
 def achievements(request):
     update_achievement_progress(request.user)
@@ -647,7 +752,6 @@ def achievements(request):
     )
 
 
-@login_required
 def leaderboard(request):
     leaders = (
         get_user_model().objects.select_related("profile")
@@ -682,7 +786,7 @@ def leaderboard(request):
                     "See how Canopy growers are building a greener future through "
                     "tree planting, community support, and consistent care in Bangladesh."
                 ),
-                indexable=False,
+                indexable=True,
             ),
         },
     )
@@ -1102,6 +1206,7 @@ def tree_detail(request, pk):
         tree.feed_status = 'unknown'
     health_form = HealthLogForm()
     task_form = TaskForm()
+    color_tag_form = TreeColorTagForm(instance=tree)
     # Handle comments
     if request.method == 'POST' and request.POST.get('form_type') == 'comment':
         if not request.user.is_authenticated:
@@ -1111,7 +1216,17 @@ def tree_detail(request, pk):
             Comment.objects.create(tree=tree, user=request.user, text=text)
             return redirect('tree_detail', pk=tree.pk)
     if request.method == 'POST':
-        if request.POST.get('form_type') == 'health':
+        if request.POST.get('form_type') == 'color_tag':
+            if not request.user.is_authenticated or tree.user_id != request.user.id:
+                return JsonResponse(
+                    {'success': False, 'error': 'Only the tree owner can change its color tag.'},
+                    status=403,
+                )
+            color_tag_form = TreeColorTagForm(request.POST, instance=tree)
+            if color_tag_form.is_valid():
+                color_tag_form.save()
+                return redirect('tree_detail', pk=tree.pk)
+        elif request.POST.get('form_type') == 'health':
             if tree.user_id != request.user.id:
                 return JsonResponse(
                     {'success': False, 'error': 'Only the tree owner can update its health.'},
@@ -1201,6 +1316,7 @@ def tree_detail(request, pk):
         'health_logs': health_logs,
         'tasks': tasks,
         'health_form': health_form,
+        'color_tag_form': color_tag_form,
         'task_form': task_form,
         'comments': comments,
         'reactions': reactions,
@@ -1208,6 +1324,43 @@ def tree_detail(request, pk):
         'report_form': ReportForm(),
         'seo': seo,
     })
+
+
+def appearance_settings(request):
+    if request.user.is_authenticated:
+        return profile_view(request, section="appearance")
+    return render(request, "trees/appearance_settings.html", {
+        "canopy_appearance_preferences": APPEARANCE_DEFAULTS,
+    })
+
+
+@login_required
+@require_POST
+def save_appearance_preferences(request):
+    try:
+        payload = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse(
+            {"success": False, "error": "Appearance settings were not valid JSON."},
+            status=400,
+        )
+    if not isinstance(payload, dict):
+        return JsonResponse(
+            {"success": False, "error": "Appearance settings must be an object."},
+            status=400,
+        )
+
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    try:
+        preferences = validate_appearance_preferences(
+            payload, current=profile.appearance_preferences
+        )
+    except ValueError as error:
+        return JsonResponse({"success": False, "error": str(error)}, status=400)
+
+    profile.appearance_preferences = preferences
+    profile.save(update_fields=["appearance_preferences"])
+    return JsonResponse({"success": True, "preferences": preferences})
 
 @login_required
 @require_POST

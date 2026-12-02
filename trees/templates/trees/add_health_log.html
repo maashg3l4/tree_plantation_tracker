@@ -3,7 +3,7 @@
 {% block content %}
 <h2 class="mb-4 animated-text fade-in-up">Add Health Log for {{ tree.name }}</h2>
 <div class="card p-4 shadow-sm">
-    <form method="POST">
+    <form method="POST" data-growing-form>
         {% csrf_token %}
         {{ form.as_p }}
         <button type="submit" class="btn btn-success fade-in-up">Submit</button>

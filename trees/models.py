@@ -4,6 +4,7 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+from .appearance import TREE_COLOR_TAG_CHOICES
 
 class Tree(models.Model):
     PUBLICATION_STATUS = [
@@ -15,6 +16,9 @@ class Tree(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='trees')
     name = models.CharField(max_length=100)
     species = models.CharField(max_length=100, blank=True)  # Make species optional
+    color_tag = models.CharField(
+        max_length=20, choices=TREE_COLOR_TAG_CHOICES, blank=True, default=""
+    )
     caption = models.TextField(blank=True)
     country = models.CharField(max_length=100, blank=True)
     division = models.CharField(max_length=100, blank=True)  # state/province/region
@@ -309,6 +313,7 @@ class Profile(models.Model):
     website = models.URLField(max_length=200, blank=True)
     social_links = models.JSONField(default=list, blank=True)
     interests = models.JSONField(default=list, blank=True)
+    appearance_preferences = models.JSONField(default=dict, blank=True)
     language = models.CharField(
         max_length=2, choices=[("en", "English"), ("bn", "বাংলা")], default="en"
     )

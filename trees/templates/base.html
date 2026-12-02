@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <meta name="theme-color" content="#14532d">
+    <meta name="theme-color" content="">
     <meta name="csrf-token" content="{{ csrf_token }}">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,23 +17,19 @@
     <link rel="apple-touch-icon" href="{% static 'trees/icons/apple-touch-icon.png' %}">
     {% if seo.title %}<title>{{ seo.title }}</title>{% else %}<title>{% block title %}Canopy{% endblock %}</title>{% endif %}
     {% include "partials/_seo_head.html" with title=seo.title description=seo.description image=seo.image image_alt=seo.image_alt url=seo.url type=seo.type indexable=seo.indexable locale=seo.locale alternates=seo.alternates json_ld=seo.json_ld %}
+    {% include "partials/_appearance_bootstrap.html" %}
     {% block page_styles %}{% endblock %}
-    <script>
-        (function () {
-            let preference = null;
-            try { preference = localStorage.getItem('theme'); } catch (error) { console.warn('Theme preference could not be read.', error); }
-            const dark = preference === 'dark' || ((!preference || preference === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches);
-            document.documentElement.classList.toggle('dark', dark);
-        }());
-    </script>
     <link href="{% static 'trees/bootstrap.min.css' %}?v=2" rel="stylesheet">
-    <link href="{% static 'trees/custom-overrides.css' %}?v=8" rel="stylesheet">
-    <link href="{% static 'trees/app.css' %}?v=9" rel="stylesheet">
-    <link href="{% static 'trees/navbar.css' %}?v=1" rel="stylesheet">
-    <link href="{% static 'trees/footer.css' %}?v=7" rel="stylesheet">
-    <link href="{% static 'trees/navigation.css' %}?v=1" rel="stylesheet">
-    <script src="{% static 'trees/micro-interactions.js' %}?v=2" defer></script>
-    <script src="{% static 'trees/page-navigation.js' %}?v=1" defer></script>
+    <link href="{% static 'trees/custom-overrides.css' %}?v=10" rel="stylesheet">
+    <link href="{% static 'trees/app.css' %}?v=11" rel="stylesheet">
+    <link href="{% static 'trees/navbar.css' %}?v=3" rel="stylesheet">
+    <link href="{% static 'trees/footer.css' %}?v=8" rel="stylesheet">
+    <link href="{% static 'trees/navigation.css' %}?v=3" rel="stylesheet">
+    <link href="{% static 'trees/motion.css' %}?v=4" rel="stylesheet">
+    <link href="{% static 'trees/appearance.css' %}?v=2" rel="stylesheet">
+    <script src="{% static 'trees/micro-interactions.js' %}?v=4" defer></script>
+    <script src="{% static 'trees/page-navigation.js' %}?v=2" defer></script>
+    <script src="{% static 'trees/motion.js' %}?v=2" defer></script>
 </head>
 <body
     data-navigation-loading-label="{% trans 'Loading section' %}"
@@ -60,12 +56,11 @@
     {% block content %}{% endblock %}
 </div>
 {% include "partials/_footer.html" %}
-{% if request.resolver_match.url_name != 'tree_detail' and request.resolver_match.url_name != 'add_tree' %}
-    {% include "partials/_navbar_mobile_bottom.html" %}
-    {% include "partials/_post_sheet.html" %}
-{% endif %}
+{% include "partials/_navbar_mobile_bottom.html" %}
+{% if user.is_authenticated %}{% include "partials/_post_sheet.html" %}{% endif %}
 {% include "partials/_theme_toggle.html" %}
 {% include "partials/_search_overlay.html" %}
+{% include "partials/_share_sheet.html" %}
 <div class="install-app-prompt" id="install-app-prompt" hidden>
     <span><strong>{% trans "Take your garden with you" %}</strong><small>{% trans "Install the app for a home-screen shortcut." %}</small></span>
     <button id="install-app-button" type="button">{% trans "Install" %}</button>
@@ -76,8 +71,8 @@
 <script src="{% static 'trees/app.js' %}?v=1" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js" defer></script>
 {% endif %}
-<script src="{% static 'trees/navbar.js' %}?v=1" defer></script>
-<script src="{% static 'trees/theme.js' %}?v=1" defer></script>
+<script src="{% static 'trees/navbar.js' %}?v=3" defer></script>
+<script src="{% static 'trees/theme.js' %}?v=5" defer></script>
 <script src="{% static 'trees/footer.js' %}?v=1" defer></script>
 <script>
     if ("serviceWorker" in navigator) {

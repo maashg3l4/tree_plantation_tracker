@@ -1,0 +1,336 @@
+:root {
+    --motion-ease-out: cubic-bezier(.2, .8, .2, 1);
+    --motion-ease-spring: cubic-bezier(.2, 1.35, .45, 1);
+    --motion-fast: 150ms;
+    --motion-medium: 250ms;
+    --motion-slow: 400ms;
+    --motion-stagger: 60ms;
+}
+
+button,
+.primary-action,
+.secondary-action,
+.tree-card,
+.discover-person,
+.profile-post-tile,
+.challenge-card,
+.tree-comment {
+    transition: transform var(--motion-fast) var(--motion-ease-spring);
+}
+
+button:not(:disabled):active,
+.primary-action:active,
+.secondary-action:active,
+.tree-card:active,
+.discover-person:active,
+.profile-post-tile:active,
+.challenge-card:active,
+.tree-comment:active,
+.tree-card.is-touching,
+.discover-person.is-touching {
+    transform: scale(.96);
+}
+
+[data-motion-reveal] {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+        opacity var(--motion-medium) var(--motion-ease-out),
+        transform var(--motion-medium) var(--motion-ease-out);
+    transition-delay: var(--motion-delay, 0ms);
+}
+
+[data-motion-reveal].is-motion-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.discover-page .discover-person-grid,
+.challenge-page .challenge-history,
+.species-carousel {
+    display: flex;
+    gap: 1rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    padding: .25rem .1rem .75rem;
+    scroll-padding-inline: 1rem;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+.discover-page .discover-person-grid::-webkit-scrollbar,
+.challenge-page .challenge-history::-webkit-scrollbar,
+.species-carousel::-webkit-scrollbar {
+    display: none;
+}
+
+.discover-page .discover-person-grid > *,
+.challenge-page .challenge-history > *,
+.species-carousel > * {
+    flex: 0 0 min(78vw, 17rem);
+    scroll-snap-align: start;
+}
+
+.discover-tabs {
+    --tab-index: 0;
+    position: relative;
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+    gap: .25rem;
+    padding: .25rem;
+    border-radius: 999px;
+    background: var(--surface-muted, var(--color-palette-edf2ee));
+}
+
+.discover-tabs::before {
+    position: absolute;
+    inset: .25rem auto .25rem .25rem;
+    width: calc((100% - .5rem) / 2);
+    border-radius: 999px;
+    background: var(--surface, var(--color-white));
+    box-shadow: 0 1px 5px var(--color-effect-d0b239a9);
+    content: "";
+    transform: translateX(calc(var(--tab-index) * 100%));
+    transition: transform var(--motion-medium) var(--motion-ease-out);
+}
+
+.discover-tabs a {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    min-height: 2.5rem;
+    min-width: 8rem;
+    place-items: center;
+    padding: .35rem .85rem;
+    border-radius: 999px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.species-carousel-item {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    padding: .6rem 1rem;
+    border: 1px solid var(--line, var(--color-palette-dce5de));
+    border-radius: 999px;
+    background: var(--surface, var(--color-white));
+    color: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.tree-detail-page {
+    background: linear-gradient(180deg, var(--color-effect-c2584e45), var(--color-transparent) 24rem);
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--tree-accent, var(--color-palette-22c55e)) 18%, var(--color-transparent)),
+        var(--color-transparent) 24rem
+    );
+}
+
+.challenge-live-indicator {
+    display: inline-flex;
+    height: 1.5rem;
+    align-items: end;
+    gap: 2px;
+}
+
+.challenge-live-indicator i {
+    width: 3px;
+    height: .45rem;
+    border-radius: 3px;
+    background: currentColor;
+    animation: canopy-live-bar 700ms var(--motion-ease-out) infinite alternate;
+    transform-origin: bottom;
+}
+
+.challenge-live-indicator i:nth-child(2) { animation-delay: 120ms; }
+.challenge-live-indicator i:nth-child(3) { animation-delay: 240ms; }
+
+.challenge-card:has(.challenge-live-indicator) .challenge-sprout {
+    display: none;
+}
+
+@keyframes canopy-live-bar {
+    to { transform: scaleY(2); }
+}
+
+[data-growing-form] button[type="submit"],
+.challenge-complete {
+    position: relative;
+}
+
+[data-growing-form].is-growing button[type="submit"]::after,
+.challenge-complete::after {
+    position: absolute;
+    top: -.65rem;
+    right: .4rem;
+    content: "🌱";
+    opacity: 0;
+    transform: translateY(7px) scale(.5);
+    animation: canopy-sprout-grow var(--motion-slow) var(--motion-ease-spring) forwards;
+}
+
+@keyframes canopy-sprout-grow {
+    55% { opacity: 1; transform: translateY(-7px) scale(1.12); }
+    100% { opacity: 1; transform: translateY(-3px) scale(1); }
+}
+
+.profile-streak::after,
+.insight-streak::after {
+    display: inline-block;
+    margin-inline-start: .4rem;
+    content: "🌱";
+    animation: canopy-sprout-grow var(--motion-slow) var(--motion-ease-spring) both;
+}
+
+.canopy-motion-backdrop {
+    position: fixed;
+    z-index: 106;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: var(--color-effect-0478f945);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+}
+
+.canopy-motion-sheet {
+    width: min(100%, 34rem);
+    max-height: min(82dvh, 42rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: .75rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+    border: 1px solid var(--line, var(--color-palette-dce5de));
+    border-bottom: 0;
+    border-radius: 1.35rem 1.35rem 0 0;
+    background: var(--surface, var(--color-white));
+    box-shadow: 0 -15px 55px var(--color-effect-27e91e17);
+    animation: canopy-sheet-rise var(--motion-medium) var(--motion-ease-out);
+}
+
+.discover-filter-sheet-form {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: .75rem;
+}
+
+.canopy-motion-sheet .discover-filter-sheet-form label {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: .35rem;
+}
+
+.canopy-motion-sheet-handle,
+.canopy-post-sheet-handle {
+    width: 2.5rem;
+    height: .25rem;
+    margin: 0 auto 1rem;
+    border-radius: 999px;
+    background: var(--line, var(--color-palette-dce5de));
+    touch-action: none;
+}
+
+.canopy-motion-sheet-close {
+    display: block;
+    margin: 0 0 .75rem auto;
+}
+
+.canopy-share-actions {
+    display: grid;
+    gap: .65rem;
+}
+
+.motion-preference {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    margin: 1.25rem 0;
+    padding: 1rem;
+    border: 1px solid var(--line, var(--color-palette-dce5de));
+    border-radius: 1rem;
+}
+
+.motion-preference input {
+    width: 1.15rem;
+    height: 1.15rem;
+    margin-top: .2rem;
+    accent-color: var(--color-palette-15803d);
+}
+
+.motion-preference span {
+    display: grid;
+    gap: .2rem;
+}
+
+.motion-preference small {
+    color: var(--text-muted, var(--color-palette-526157));
+}
+
+[hidden] {
+    display: none !important;
+}
+
+@keyframes canopy-sheet-rise {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@view-transition {
+    navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: var(--motion-medium);
+    animation-timing-function: var(--motion-ease-out);
+}
+
+::view-transition-group(*) {
+    animation-duration: var(--motion-slow);
+    animation-timing-function: var(--motion-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation: none !important;
+    }
+}
+
+html[data-reduce-motion="true"]::view-transition-group(*),
+html[data-reduce-motion="true"]::view-transition-old(root),
+html[data-reduce-motion="true"]::view-transition-new(root) {
+    animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --motion-fast: 0ms;
+        --motion-medium: 0ms;
+        --motion-slow: 0ms;
+        --motion-stagger: 0ms;
+    }
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+}
+
+@media (max-width: 40rem) {
+    .canopy-post-sheet {
+        touch-action: pan-y;
+    }
+}

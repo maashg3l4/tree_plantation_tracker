@@ -7,8 +7,8 @@
     position: sticky;
     z-index: 50;
     top: 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, var(--color-transparent));
+    background: color-mix(in srgb, var(--surface) 84%, var(--color-transparent));
     -webkit-backdrop-filter: blur(20px);
     backdrop-filter: blur(20px);
 }
@@ -81,7 +81,7 @@
     padding: .55rem .8rem;
     border: 0;
     border-radius: .7rem;
-    background: transparent;
+    background: var(--color-transparent);
     color: var(--muted);
     font: 500 .875rem/1.2 Inter, system-ui, sans-serif;
     text-decoration: none;
@@ -94,16 +94,16 @@
 .canopy-nav-link.is-active,
 .canopy-menu-trigger[aria-expanded="true"],
 .canopy-login-link:hover {
-    background: #f0fdf4;
-    color: #166534;
+    background: var(--color-palette-f0fdf4);
+    color: var(--color-palette-166534);
 }
 
 .dark .canopy-nav-link:hover,
 .dark .canopy-nav-link.is-active,
 .dark .canopy-menu-trigger[aria-expanded="true"],
 .dark .canopy-login-link:hover {
-    background: rgb(20 83 45 / 40%);
-    color: #bbf7d0;
+    background: var(--color-effect-c2f271ab);
+    color: var(--color-palette-bbf7d0);
 }
 
 .canopy-nav-link.is-active {
@@ -170,9 +170,9 @@
     align-items: center;
     justify-content: center;
     padding: 0;
-    border: 1px solid transparent;
+    border: 1px solid var(--color-transparent);
     border-radius: 50%;
-    background: transparent;
+    background: var(--color-transparent);
     color: var(--muted);
     text-decoration: none;
     cursor: pointer;
@@ -194,8 +194,9 @@
 .canopy-bottom-item:focus-visible,
 .canopy-theme-fab:focus-visible,
 .canopy-drawer-nav a:focus-visible,
+.canopy-drawer-nav button:focus-visible,
 .canopy-dropdown a:focus-visible {
-    outline: 2px solid #22c55e;
+    outline: 2px solid var(--color-palette-22c55e);
     outline-offset: 2px;
 }
 
@@ -238,10 +239,10 @@
     min-width: 13.75rem;
     gap: .2rem;
     padding: .5rem;
-    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, var(--color-transparent));
     border-radius: 1rem;
-    background: color-mix(in srgb, var(--surface) 95%, transparent);
-    box-shadow: 0 20px 55px rgb(15 23 42 / 16%);
+    background: color-mix(in srgb, var(--surface) 95%, var(--color-transparent));
+    box-shadow: 0 20px 55px var(--color-effect-6cd84bbd);
     -webkit-backdrop-filter: blur(20px);
     backdrop-filter: blur(20px);
     animation: canopy-menu-in .15s ease-out;
@@ -278,7 +279,7 @@
 
 .dark .canopy-dropdown a:hover,
 .dark .canopy-dropdown a[aria-current="page"] {
-    color: #bbf7d0;
+    color: var(--color-palette-bbf7d0);
 }
 
 .canopy-dropdown a svg {
@@ -335,12 +336,12 @@
 
 .canopy-dropdown .canopy-logout-link,
 .canopy-logout-link {
-    color: #be123c;
+    color: var(--color-palette-be123c);
 }
 
 .dark .canopy-dropdown .canopy-logout-link,
 .dark .canopy-logout-link {
-    color: #fda4af;
+    color: var(--color-palette-fda4af);
 }
 
 .canopy-login-link {
@@ -352,13 +353,13 @@
     min-height: 2.75rem;
     padding-inline: .95rem;
     background: var(--green);
-    color: #fff;
+    color: var(--color-white);
     font-weight: 650;
 }
 
 .canopy-signup-link:hover {
     background: var(--green-dark);
-    color: #fff;
+    color: var(--color-white);
 }
 
 .canopy-mobile-header {
@@ -388,7 +389,7 @@
     position: fixed;
     z-index: 100;
     inset: 0;
-    background: rgb(15 23 42 / 48%);
+    background: var(--color-effect-a02b941e);
     -webkit-backdrop-filter: blur(5px);
     backdrop-filter: blur(5px);
 }
@@ -408,7 +409,7 @@
     padding: .75rem 1rem max(1rem, env(safe-area-inset-bottom));
     border-left: 1px solid var(--line);
     background: var(--surface);
-    box-shadow: -20px 0 60px rgb(15 23 42 / 18%);
+    box-shadow: -20px 0 60px var(--color-effect-27e91e17);
     animation: canopy-drawer-in .25s ease-out;
 }
 
@@ -449,15 +450,15 @@
     display: inline-grid;
     place-items: center;
     border-radius: 50%;
-    background: #dcfce7;
-    color: #166534;
+    background: var(--color-palette-dcfce7);
+    color: var(--color-palette-166534);
     font-size: .95rem;
     font-weight: 750;
 }
 
 .dark .canopy-avatar-fallback {
-    background: #14532d;
-    color: #bbf7d0;
+    background: var(--color-palette-14532d);
+    color: var(--color-palette-bbf7d0);
 }
 
 .canopy-drawer-auth {
@@ -481,7 +482,7 @@
 .canopy-drawer-auth a:last-child {
     border-color: var(--green);
     background: var(--green);
-    color: #fff;
+    color: var(--color-white);
 }
 
 .canopy-drawer-nav {
@@ -490,6 +491,7 @@
 }
 
 .canopy-drawer-nav a,
+.canopy-drawer-nav button,
 .canopy-drawer-secondary {
     display: flex;
     min-height: 3rem;
@@ -503,6 +505,7 @@
 }
 
 .canopy-drawer-nav a:hover,
+.canopy-drawer-nav button:hover,
 .canopy-drawer-nav a[aria-current="page"],
 .canopy-drawer-secondary:hover {
     background: var(--surface-muted);
@@ -511,8 +514,9 @@
 
 .dark .canopy-drawer-nav a[aria-current="page"],
 .dark .canopy-drawer-nav a:hover,
+.dark .canopy-drawer-nav button:hover,
 .dark .canopy-drawer-secondary:hover {
-    color: #bbf7d0;
+    color: var(--color-palette-bbf7d0);
 }
 
 .canopy-drawer-nav svg {
@@ -551,14 +555,14 @@
 .canopy-theme-options button[aria-pressed="true"],
 .canopy-theme-popover button[aria-pressed="true"] {
     border-color: var(--green);
-    background: #f0fdf4;
-    color: #166534;
+    background: var(--color-palette-f0fdf4);
+    color: var(--color-palette-166534);
 }
 
 .dark .canopy-theme-options button[aria-pressed="true"],
 .dark .canopy-theme-popover button[aria-pressed="true"] {
-    background: #14532d;
-    color: #bbf7d0;
+    background: var(--color-palette-14532d);
+    color: var(--color-palette-bbf7d0);
 }
 
 .canopy-search-backdrop {
@@ -566,7 +570,7 @@
     align-items: start;
     justify-items: center;
     padding: min(16vh, 8rem) 1rem 1rem;
-    background: rgb(15 23 42 / 58%);
+    background: var(--color-effect-b97c5ef3);
 }
 
 .canopy-search-dialog {
@@ -575,7 +579,7 @@
     border: 1px solid var(--line);
     border-radius: 1rem;
     background: var(--surface);
-    box-shadow: 0 28px 90px rgb(0 0 0 / 25%);
+    box-shadow: 0 28px 90px var(--color-effect-aa197a6c);
     animation: canopy-menu-in .18s ease-out;
 }
 
@@ -603,7 +607,7 @@
     width: 100%;
     border: 0;
     outline: 0;
-    background: transparent;
+    background: var(--color-transparent);
     color: var(--text);
     font: 400 1rem/1.4 Inter, system-ui, sans-serif;
 }
@@ -641,7 +645,7 @@
     align-items: center;
     padding: .25rem .25rem max(.25rem, env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
-    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    background: color-mix(in srgb, var(--surface) 94%, var(--color-transparent));
     -webkit-backdrop-filter: blur(20px);
     backdrop-filter: blur(20px);
 }
@@ -655,8 +659,8 @@
     justify-content: center;
     gap: .2rem;
     border: 0;
-    background: transparent;
-    color: #7a887e;
+    background: var(--color-transparent);
+    color: var(--color-palette-7a887e);
     font: 600 .62rem/1 Inter, system-ui, sans-serif;
     letter-spacing: .045em;
     text-decoration: none;
@@ -676,7 +680,7 @@
 }
 
 .dark .canopy-bottom-item.is-active {
-    color: #4ade80;
+    color: var(--color-palette-4ade80);
 }
 
 .canopy-bottom-create {
@@ -694,15 +698,15 @@
     place-items: center;
     border: 4px solid var(--page);
     border-radius: 50%;
-    background: #16a34a;
-    box-shadow: 0 7px 20px rgb(34 197 94 / 32%);
-    color: #fff;
+    background: var(--color-palette-16a34a);
+    box-shadow: 0 7px 20px var(--color-effect-253d6113);
+    color: var(--color-white);
     transition: transform .16s ease, box-shadow .16s ease;
 }
 
 .canopy-bottom-create:hover .canopy-create-circle {
     transform: translateY(-2px) scale(1.03);
-    box-shadow: 0 10px 25px rgb(34 197 94 / 38%);
+    box-shadow: 0 10px 25px var(--color-effect-f03ac4e5);
 }
 
 .canopy-create-circle svg {
@@ -726,8 +730,8 @@
     padding: 0 .2rem;
     border: 2px solid var(--surface);
     border-radius: 999px;
-    background: #e11d48;
-    color: #fff;
+    background: var(--color-palette-e11d48);
+    color: var(--color-white);
     font-size: .58rem;
     letter-spacing: 0;
 }
@@ -745,11 +749,11 @@
     width: 3rem;
     height: 3rem;
     place-items: center;
-    border: 1px solid #bbf7d0;
+    border: 1px solid var(--color-palette-bbf7d0);
     border-radius: 50%;
-    background: rgb(255 255 255 / 74%);
-    box-shadow: 0 4px 12px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 6%);
-    color: #14532d;
+    background: var(--color-effect-a7f3d666);
+    box-shadow: 0 4px 12px var(--color-effect-22326007), 0 1px 3px var(--color-effect-67218dad);
+    color: var(--color-palette-14532d);
     cursor: pointer;
     -webkit-backdrop-filter: blur(18px);
     backdrop-filter: blur(18px);
@@ -771,9 +775,9 @@
 }
 
 .dark .canopy-theme-fab {
-    border-color: #166534;
-    background: rgb(30 41 59 / 78%);
-    color: #bbf7d0;
+    border-color: var(--color-palette-166534);
+    background: var(--color-effect-9f63e8ee);
+    color: var(--color-palette-bbf7d0);
 }
 
 .dark .canopy-theme-fab .canopy-theme-moon {
@@ -800,7 +804,7 @@
     border: 1px solid var(--line);
     border-radius: .85rem;
     background: var(--surface);
-    box-shadow: 0 12px 35px rgb(15 23 42 / 16%);
+    box-shadow: 0 12px 35px var(--color-effect-6cd84bbd);
 }
 
 .canopy-theme-popover button {
@@ -821,7 +825,7 @@
     border-bottom: 0;
     border-radius: 1.35rem 1.35rem 0 0;
     background: var(--surface);
-    box-shadow: 0 -15px 55px rgb(15 23 42 / 18%);
+    box-shadow: 0 -15px 55px var(--color-effect-27e91e17);
     animation: canopy-sheet-in .22s ease-out;
 }
 
@@ -865,7 +869,7 @@
 }
 
 .canopy-post-option:hover {
-    border-color: #86efac;
+    border-color: var(--color-palette-86efac);
     background: var(--surface-muted);
 }
 
@@ -876,13 +880,13 @@
     flex: 0 0 auto;
     place-items: center;
     border-radius: .75rem;
-    background: #f0fdf4;
-    color: #15803d;
+    background: var(--color-palette-f0fdf4);
+    color: var(--color-palette-15803d);
 }
 
 .dark .canopy-post-option-icon {
-    background: #14532d;
-    color: #bbf7d0;
+    background: var(--color-palette-14532d);
+    color: var(--color-palette-bbf7d0);
 }
 
 .canopy-post-option > span:nth-child(2) {
@@ -1029,4 +1033,174 @@
         animation-duration: .01ms !important;
         transition-duration: .01ms !important;
     }
+}
+
+.canopy-desktop-badge {
+    display: inline-grid;
+    min-width: 1.15rem;
+    height: 1.15rem;
+    place-items: center;
+    padding: 0 .2rem;
+    border-radius: 999px;
+    background: var(--color-palette-e11d48);
+    color: var(--color-white);
+    font-size: .65rem;
+    line-height: 1;
+}
+
+.canopy-bottom-nav--logged-out {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.canopy-nav-create,
+.canopy-nav-create:hover {
+    gap: .4rem;
+    background: var(--color-palette-15803d);
+    color: var(--color-white);
+    font-weight: 650;
+}
+
+.canopy-nav-create svg {
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.canopy-drawer-nav button {
+    display: flex;
+    width: 100%;
+    min-height: 3rem;
+    align-items: center;
+    gap: .8rem;
+    padding: .6rem .75rem;
+    border: 0;
+    border-radius: .7rem;
+    background: var(--color-transparent);
+    color: var(--text);
+    font-size: .92rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.canopy-drawer-nav button:hover {
+    background: var(--surface-muted);
+    color: var(--green-dark);
+}
+
+.canopy-search-dialog {
+    max-height: min(80vh, 42rem);
+    overflow: auto;
+}
+
+.canopy-command-results {
+    max-height: min(48vh, 23rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.canopy-command-group {
+    padding: .5rem .15rem 0;
+}
+
+.canopy-command-group-title {
+    margin: 0;
+    padding: .35rem .65rem;
+    color: var(--muted);
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.canopy-command-option {
+    display: flex;
+    width: 100%;
+    min-height: 3.25rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .55rem .65rem;
+    border: 0;
+    border-radius: .6rem;
+    background: var(--color-transparent);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.canopy-command-option:hover,
+.canopy-command-option[aria-selected="true"] {
+    background: var(--surface-muted);
+    color: var(--green-dark);
+}
+
+.dark .canopy-command-option:hover,
+.dark .canopy-command-option[aria-selected="true"] {
+    color: var(--color-palette-bbf7d0);
+}
+
+.canopy-command-option:focus-visible {
+    outline: 2px solid var(--color-palette-22c55e);
+    outline-offset: -2px;
+}
+
+.canopy-command-option-text {
+    display: grid;
+    min-width: 0;
+    gap: .15rem;
+}
+
+.canopy-command-option-text strong {
+    overflow: hidden;
+    font-size: .88rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.canopy-command-option-text small {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: .75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.canopy-command-option-arrow {
+    color: var(--muted);
+    font-size: 1rem;
+}
+
+.canopy-search-status {
+    min-height: 1.1rem;
+    margin: .25rem .6rem;
+    color: var(--muted);
+    font-size: .78rem;
+}
+
+.canopy-search-hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem;
+}
+
+.canopy-search-hint > span {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+    margin-left: auto;
+}
+
+.canopy-search-hint kbd {
+    padding: .12rem .28rem;
+    border: 1px solid var(--line);
+    border-radius: .25rem;
+    background: var(--surface-muted);
+    color: var(--text);
+    font: 600 .68rem/1.2 Inter, system-ui, sans-serif;
 }

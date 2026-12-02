@@ -4,9 +4,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#14532d">
+  <meta name="theme-color" content="">
   <title>{% if error_code == 400 %}Bad request{% elif error_code == 403 %}Access denied{% elif error_code == 404 %}Page not found{% else %}Something went wrong{% endif %} · Canopy</title>
   <link rel="stylesheet" href="{% static 'trees/app.css' %}">
+  <link rel="stylesheet" href="{% static 'trees/appearance.css' %}?v=2">
 </head>
 <body>
   <main class="error-page">

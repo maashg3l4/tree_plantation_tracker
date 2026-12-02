@@ -10,12 +10,28 @@ module.exports = {
     './grove_*/templates/**/*.html',
   ],
   theme: {
-    extend: {
-      colors: {
-        forest: { 50: '#f0fdf4', 500: '#22c55e', 700: '#15803d', 900: '#14532d' },
-        earth: { 50: '#faf7f2', 500: '#a3805a', 900: '#3d2f1f' },
-        ink: { 50: '#f8fafc', 900: '#0f172a' },
+    colors: {
+      transparent: 'transparent',
+      current: 'currentColor',
+      white: 'rgb(var(--color-white-rgb) / <alpha-value>)',
+      black: 'rgb(var(--color-black-rgb) / <alpha-value>)',
+      forest: {
+        50: 'rgb(var(--color-accent-soft-rgb) / <alpha-value>)',
+        500: 'rgb(var(--palette-accent-rgb) / <alpha-value>)',
+        700: 'rgb(var(--palette-accent-rgb) / <alpha-value>)',
+        900: 'rgb(var(--palette-accent-rgb) / <alpha-value>)',
       },
+      earth: {
+        50: 'rgb(var(--color-surface-warm-rgb) / <alpha-value>)',
+        500: 'rgb(var(--color-muted-rgb) / <alpha-value>)',
+        900: 'rgb(var(--color-text-rgb) / <alpha-value>)',
+      },
+      ink: {
+        50: 'rgb(var(--color-surface-muted-rgb) / <alpha-value>)',
+        900: 'rgb(var(--color-text-rgb) / <alpha-value>)',
+      },
+    },
+    extend: {
       fontFamily: {
         sans: ['system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
         display: ['system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],

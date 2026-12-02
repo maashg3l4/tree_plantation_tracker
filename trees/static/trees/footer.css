@@ -1,8 +1,8 @@
 .canopy-footer {
     margin-top: 3.5rem;
-    border-top: 1px solid #dcfce7;
-    background: #f0fdf4;
-    color: #0f172a;
+    border-top: 1px solid var(--color-palette-dcfce7);
+    background: var(--color-palette-f0fdf4);
+    color: var(--color-palette-0f172a);
 }
 
 .dark .canopy-footer {
@@ -40,21 +40,21 @@
     width: 1.8rem;
     height: 1.8rem;
     fill: none;
-    stroke: #15803d;
+    stroke: var(--color-palette-15803d);
     stroke-width: 1.7;
     stroke-linecap: round;
     stroke-linejoin: round;
 }
 
 .dark .canopy-footer-wordmark svg {
-    stroke: #4ade80;
+    stroke: var(--color-palette-4ade80);
 }
 
 .canopy-footer-tagline,
 .canopy-footer-newsletter > p,
 .canopy-footer-app > p {
     margin: .9rem 0;
-    color: #64748b;
+    color: var(--color-palette-64748b);
     font-size: .875rem;
     line-height: 1.65;
 }
@@ -63,12 +63,12 @@
 .dark .canopy-footer-newsletter > p,
 .dark .canopy-footer-app > p,
 .dark .canopy-footer-newsletter > small {
-    color: #94a3b8;
+    color: var(--color-palette-94a3b8);
 }
 
 .canopy-footer-credit {
     margin: 1.1rem 0 0;
-    color: #64748b;
+    color: var(--color-palette-64748b);
     font-size: .78rem;
 }
 
@@ -84,30 +84,30 @@
     width: 2.35rem;
     height: 2.35rem;
     place-items: center;
-    border: 1px solid #dbe5dd;
+    border: 1px solid var(--color-palette-dbe5dd);
     border-radius: 50%;
-    background: rgb(255 255 255 / 72%);
-    color: #64748b;
+    background: var(--color-effect-eac56ed0);
+    color: var(--color-palette-64748b);
     transition: border-color .15s ease, background-color .15s ease, color .15s ease, transform .15s ease;
 }
 
 .canopy-footer-socials a:hover {
     transform: translateY(-2px);
-    border-color: #86efac;
-    background: #dcfce7;
-    color: #166534;
+    border-color: var(--color-palette-86efac);
+    background: var(--color-palette-dcfce7);
+    color: var(--color-palette-166534);
 }
 
 .dark .canopy-footer-socials a {
-    border-color: #334155;
-    background: #17231b;
-    color: #94a3b8;
+    border-color: var(--color-palette-334155);
+    background: var(--color-palette-17231b);
+    color: var(--color-palette-94a3b8);
 }
 
 .dark .canopy-footer-socials a:hover {
-    border-color: #166534;
-    background: #14532d;
-    color: #bbf7d0;
+    border-color: var(--color-palette-166534);
+    background: var(--color-palette-14532d);
+    color: var(--color-palette-bbf7d0);
 }
 
 .canopy-footer-socials svg {
@@ -136,7 +136,7 @@
     align-items: center;
     justify-content: space-between;
     padding: .1rem 0 .9rem;
-    color: #0f172a;
+    color: var(--color-palette-0f172a);
     font-size: .78rem;
     font-weight: 700;
     letter-spacing: .075em;
@@ -165,7 +165,7 @@
 }
 
 .dark .canopy-footer-column summary {
-    color: #e2e8f0;
+    color: var(--color-palette-e2e8f0);
 }
 
 .canopy-footer-column nav,
@@ -178,7 +178,7 @@
 .canopy-footer-column nav a,
 .canopy-footer-legal a {
     width: fit-content;
-    color: #475569;
+    color: var(--color-palette-475569);
     font-size: .86rem;
     line-height: 1.4;
     text-decoration: none;
@@ -187,19 +187,19 @@
 
 .canopy-footer-column nav a:hover,
 .canopy-footer-legal a:hover {
-    color: #15803d;
+    color: var(--color-palette-15803d);
     text-decoration: underline;
     text-underline-offset: 3px;
 }
 
 .dark .canopy-footer-column nav a,
 .dark .canopy-footer-legal a {
-    color: #94a3b8;
+    color: var(--color-palette-94a3b8);
 }
 
 .dark .canopy-footer-column nav a:hover,
 .dark .canopy-footer-legal a:hover {
-    color: #86efac;
+    color: var(--color-palette-86efac);
 }
 
 .canopy-footer-newsletter h2 {
@@ -218,20 +218,20 @@
     display: flex;
     min-height: 2.9rem;
     overflow: hidden;
-    border: 1px solid #cbd5d1;
+    border: 1px solid var(--color-palette-cbd5d1);
     border-radius: .7rem;
-    background: #fff;
+    background: var(--color-white);
     transition: border-color .15s ease, box-shadow .15s ease;
 }
 
 .canopy-newsletter-form:focus-within {
-    border-color: #22c55e;
-    box-shadow: 0 0 0 3px rgb(34 197 94 / 15%);
+    border-color: var(--color-palette-22c55e);
+    box-shadow: 0 0 0 3px var(--color-effect-10482510);
 }
 
 .dark .canopy-newsletter-form {
-    border-color: #334155;
-    background: #17231b;
+    border-color: var(--color-palette-334155);
+    background: var(--color-palette-17231b);
 }
 
 .canopy-newsletter-form input {
@@ -240,17 +240,17 @@
     padding: .65rem .75rem;
     border: 0;
     outline: 0;
-    background: transparent;
-    color: #0f172a;
+    background: var(--color-transparent);
+    color: var(--color-palette-0f172a);
     font: 400 .84rem/1.4 Inter, system-ui, sans-serif;
 }
 
 .canopy-newsletter-form input::placeholder {
-    color: #64748b;
+    color: var(--color-palette-64748b);
 }
 
 .dark .canopy-newsletter-form input {
-    color: #e2e8f0;
+    color: var(--color-palette-e2e8f0);
 }
 
 .canopy-newsletter-form button {
@@ -259,14 +259,14 @@
     flex: 0 0 auto;
     place-items: center;
     border: 0;
-    background: #15803d;
-    color: #fff;
+    background: var(--color-palette-15803d);
+    color: var(--color-white);
     cursor: pointer;
     transition: background-color .15s ease;
 }
 
 .canopy-newsletter-form button:hover:not(:disabled) {
-    background: #166534;
+    background: var(--color-palette-166534);
 }
 
 .canopy-newsletter-form button:disabled {
@@ -289,7 +289,7 @@
 .canopy-footer-newsletter > small {
     display: block;
     margin-top: .65rem;
-    color: #64748b;
+    color: var(--color-palette-64748b);
     font-size: .72rem;
     line-height: 1.5;
 }
@@ -301,30 +301,30 @@
 }
 
 .canopy-newsletter-message.is-success {
-    color: #15803d;
+    color: var(--color-palette-15803d);
 }
 
 .canopy-newsletter-message.is-error {
-    color: #be123c;
+    color: var(--color-palette-be123c);
 }
 
 .dark .canopy-newsletter-message.is-success {
-    color: #86efac;
+    color: var(--color-palette-86efac);
 }
 
 .dark .canopy-newsletter-message.is-error {
-    color: #fda4af;
+    color: var(--color-palette-fda4af);
 }
 
 .canopy-unsubscribe-link {
     display: inline-block;
     margin-top: .25rem;
-    color: #475569;
+    color: var(--color-palette-475569);
     font-size: .75rem;
 }
 
 .dark .canopy-unsubscribe-link {
-    color: #cbd5e1;
+    color: var(--color-palette-cbd5e1);
 }
 
 .canopy-footer-app {
@@ -344,19 +344,19 @@
     align-items: center;
     gap: .6rem;
     padding: .45rem .65rem;
-    border: 1px solid #cbd5d1;
+    border: 1px solid var(--color-palette-cbd5d1);
     border-radius: .65rem;
-    background: #fff;
-    color: #0f172a;
+    background: var(--color-white);
+    color: var(--color-palette-0f172a);
     text-decoration: none;
 }
 
 .dark .canopy-store-link,
 .dark .canopy-install-button,
 .dark .canopy-app-store-soon {
-    border-color: #334155;
-    background: #17231b;
-    color: #e2e8f0;
+    border-color: var(--color-palette-334155);
+    background: var(--color-palette-17231b);
+    color: var(--color-palette-e2e8f0);
 }
 
 .canopy-store-link > span {
@@ -365,7 +365,7 @@
 }
 
 .canopy-store-link small {
-    color: #64748b;
+    color: var(--color-palette-64748b);
     font-size: .55rem;
     line-height: 1;
 }
@@ -384,7 +384,7 @@
 
 .canopy-install-button:disabled,
 .canopy-app-store-soon {
-    color: #64748b;
+    color: var(--color-palette-64748b);
     opacity: .7;
 }
 
@@ -400,11 +400,11 @@
     gap: 1rem 2rem;
     margin: 0 auto;
     padding: 1.15rem 0;
-    border-top: 1px solid #dbe5dd;
+    border-top: 1px solid var(--color-palette-dbe5dd);
 }
 
 .dark .canopy-footer-bottom {
-    border-color: #26382b;
+    border-color: var(--color-palette-26382b);
 }
 
 .canopy-footer-legal,
@@ -429,62 +429,62 @@
 .canopy-language-form select {
     max-width: 8rem;
     padding: .35rem .5rem;
-    border: 1px solid #dbe5dd;
+    border: 1px solid var(--color-palette-dbe5dd);
     border-radius: .5rem;
-    background: transparent;
+    background: var(--color-transparent);
     color: inherit;
     cursor: pointer;
 }
 
 .dark .canopy-language-form select {
-    border-color: #334155;
-    color: #e2e8f0;
+    border-color: var(--color-palette-334155);
+    color: var(--color-palette-e2e8f0);
 }
 
 .canopy-language-form option {
-    background: #fff;
-    color: #0f172a;
+    background: var(--color-white);
+    color: var(--color-palette-0f172a);
 }
 
 .canopy-status-link {
     display: inline-flex;
     align-items: center;
     gap: .4rem;
-    color: #475569;
+    color: var(--color-palette-475569);
     text-decoration: none;
     white-space: nowrap;
 }
 
 .dark .canopy-status-link {
-    color: #94a3b8;
+    color: var(--color-palette-94a3b8);
 }
 
 .canopy-status-dot {
     width: .5rem;
     height: .5rem;
     border-radius: 50%;
-    background: #94a3b8;
+    background: var(--color-palette-94a3b8);
 }
 
 .canopy-status-dot.is-operational {
-    background: #22c55e;
-    box-shadow: 0 0 0 3px rgb(34 197 94 / 13%);
+    background: var(--color-palette-22c55e);
+    box-shadow: 0 0 0 3px var(--color-effect-cd768ca6);
 }
 
 .canopy-status-dot.is-degraded,
 .canopy-status-dot.is-unavailable {
-    background: #f59e0b;
+    background: var(--color-palette-f59e0b);
 }
 
 .canopy-footer-copyright {
-    color: #64748b;
+    color: var(--color-palette-64748b);
     white-space: nowrap;
 }
 
 .canopy-footer-art {
     height: 8.5rem;
     overflow: hidden;
-    background: #052e16;
+    background: var(--color-palette-052e16);
 }
 
 .canopy-footer-art svg {
@@ -530,7 +530,7 @@
 .canopy-footer button:focus-visible,
 .canopy-footer select:focus-visible,
 .canopy-footer summary:focus-visible {
-    outline: 2px solid #22c55e;
+    outline: 2px solid var(--color-palette-22c55e);
     outline-offset: 3px;
 }
 
@@ -570,11 +570,11 @@
 
     .canopy-footer-column {
         grid-column: 1 / -1;
-        border-top: 1px solid #dbe5dd;
+        border-top: 1px solid var(--color-palette-dbe5dd);
     }
 
     .dark .canopy-footer-column {
-        border-color: #26382b;
+        border-color: var(--color-palette-26382b);
     }
 
     .canopy-footer-column summary {
@@ -596,11 +596,11 @@
 
     .canopy-footer-newsletter {
         padding-top: 1.35rem;
-        border-top: 1px solid #dbe5dd;
+        border-top: 1px solid var(--color-palette-dbe5dd);
     }
 
     .dark .canopy-footer-newsletter {
-        border-color: #26382b;
+        border-color: var(--color-palette-26382b);
     }
 
     .canopy-footer-link-groups,
@@ -609,11 +609,11 @@
     }
 
     .canopy-footer-connect {
-        border-top: 1px solid #dbe5dd;
+        border-top: 1px solid var(--color-palette-dbe5dd);
     }
 
     .dark .canopy-footer-connect {
-        border-color: #26382b;
+        border-color: var(--color-palette-26382b);
     }
 
     .canopy-footer-bottom {

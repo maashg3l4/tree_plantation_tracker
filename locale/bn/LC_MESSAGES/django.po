@@ -15,12 +15,8 @@ msgstr "বিভাগ লোড হচ্ছে"
 msgid "Preparing your images for upload…"
 msgstr "আপনার ছবিগুলো আপলোডের জন্য প্রস্তুত করা হচ্ছে…"
 
-msgid ""
-"Canopy couldn’t prepare these images for upload. Try fewer images or another"
-" format."
-msgstr ""
-"Canopy ছবিগুলো আপলোডের জন্য প্রস্তুত করতে পারেনি। কম ছবি বা অন্য ফরম্যাট "
-"চেষ্টা করুন।"
+msgid "Canopy couldn’t prepare these images for upload. Try fewer images or another format."
+msgstr "Canopy ছবিগুলো আপলোডের জন্য প্রস্তুত করতে পারেনি। কম ছবি বা অন্য ফরম্যাট চেষ্টা করুন।"
 
 msgid "Marketplace pages"
 msgstr "মার্কেটপ্লেসের পৃষ্ঠা"
@@ -199,3 +195,458 @@ msgstr "বাগান প্রোফাইল"
 
 msgid "Growing together on Canopy"
 msgstr "Canopy-তে একসঙ্গে বেড়ে উঠছি"
+
+msgid "Main navigation"
+msgstr "প্রধান নেভিগেশন"
+
+msgid "Primary navigation"
+msgstr "প্রধান নেভিগেশন"
+
+msgid "Secondary navigation"
+msgstr "সহায়ক নেভিগেশন"
+
+msgid "Home"
+msgstr "হোম"
+
+msgid "Explore"
+msgstr "অন্বেষণ"
+
+msgid "Discover"
+msgstr "আবিষ্কার করুন"
+
+msgid "Create"
+msgstr "তৈরি করুন"
+
+msgid "Alerts"
+msgstr "বিজ্ঞপ্তি"
+
+msgid "Challenges"
+msgstr "চ্যালেঞ্জ"
+
+msgid "More"
+msgstr "আরও"
+
+msgid "More navigation"
+msgstr "আরও নেভিগেশন"
+
+msgid "More from Canopy"
+msgstr "Canopy-র আরও কিছু"
+
+msgid "Search"
+msgstr "অনুসন্ধান"
+
+msgid "Open search"
+msgstr "অনুসন্ধান খুলুন"
+
+msgid "Open navigation menu"
+msgstr "নেভিগেশন মেনু খুলুন"
+
+msgid "Open account menu"
+msgstr "অ্যাকাউন্ট মেনু খুলুন"
+
+msgid "Close menu"
+msgstr "মেনু বন্ধ করুন"
+
+msgid "Create an account"
+msgstr "অ্যাকাউন্ট তৈরি করুন"
+
+msgid "Insights"
+msgstr "অন্তর্দৃষ্টি"
+
+msgid "Badges"
+msgstr "ব্যাজ"
+
+msgid "Grove"
+msgstr "গ্রোভ"
+
+msgid "Marketplace"
+msgstr "মার্কেটপ্লেস"
+
+msgid "Settings"
+msgstr "সেটিংস"
+
+msgid "Log out"
+msgstr "লগ আউট"
+
+msgid "Canopy home"
+msgstr "Canopy হোম"
+
+msgid "Profile"
+msgstr "প্রোফাইল"
+
+msgid "Language"
+msgstr "ভাষা"
+
+msgid "Theme preference"
+msgstr "থিম পছন্দ"
+
+msgid "Appearance"
+msgstr "দেখতে কেমন হবে"
+
+msgid "Light"
+msgstr "লাইট"
+
+msgid "Dark"
+msgstr "ডার্ক"
+
+msgid "System"
+msgstr "সিস্টেম"
+
+msgid "Switch to dark mode"
+msgstr "ডার্ক মোড চালু করুন"
+
+msgid "Switch to light mode"
+msgstr "লাইট মোড চালু করুন"
+
+msgid "Create a post"
+msgstr "পোস্ট তৈরি করুন"
+
+msgid "Log care"
+msgstr "পরিচর্যার তথ্য যোগ করুন"
+
+msgid "Record watering or another care task."
+msgstr "পানি দেওয়া বা অন্য পরিচর্যার কাজ লিখে রাখুন।"
+
+msgid "Search Canopy"
+msgstr "Canopy-তে খুঁজুন"
+
+msgid "Search people, trees, and species"
+msgstr "মানুষ, গাছ ও প্রজাতি খুঁজুন"
+
+msgid "Search people, trees, species, and actions…"
+msgstr "মানুষ, গাছ, প্রজাতি ও কাজ খুঁজুন…"
+
+msgid "Close search"
+msgstr "অনুসন্ধান বন্ধ করুন"
+
+msgid "Search suggestions"
+msgstr "অনুসন্ধানের পরামর্শ"
+
+msgid "Searching…"
+msgstr "খোঁজা হচ্ছে…"
+
+msgid "Search is unavailable. Press Enter to search."
+msgstr "এখন অনুসন্ধান করা যাচ্ছে না। খুঁজতে Enter চাপুন।"
+
+msgid "No matching results yet."
+msgstr "এখনও কোনো মিল পাওয়া যায়নি।"
+
+msgid "to move"
+msgstr "সরাতে"
+
+msgid "to open"
+msgstr "খুলতে"
+
+msgid "to close"
+msgstr "বন্ধ করতে"
+
+msgid "Shortcut:"
+msgstr "শর্টকাট:"
+
+msgid "Trees"
+msgstr "গাছ"
+
+msgid "People"
+msgstr "মানুষ"
+
+msgid "Species"
+msgstr "প্রজাতি"
+
+msgid "Actions"
+msgstr "কাজ"
+
+msgid "Search tree stories for this species"
+msgstr "এই প্রজাতির গাছের গল্প খুঁজুন"
+
+msgid "Log watering"
+msgstr "পানি দেওয়ার তথ্য লিখুন"
+
+msgid "Choose a tree and record its care"
+msgstr "একটি গাছ বেছে নিয়ে পরিচর্যার তথ্য লিখুন"
+
+msgid "Record a new planting"
+msgstr "নতুন গাছ লাগানোর তথ্য লিখুন"
+
+msgid "Switch theme"
+msgstr "থিম বদলান"
+
+msgid "Toggle light or dark appearance"
+msgstr "লাইট বা ডার্ক মোডে বদলান"
+
+msgid "Keep growing with us"
+msgstr "আমাদের সঙ্গে এগিয়ে চলুন"
+
+msgid "Join the Canopy community"
+msgstr "Canopy কমিউনিটিতে যোগ দিন"
+
+msgid "Log in to take part, share your progress, and support other growers."
+msgstr "অংশ নিতে, অগ্রগতি ভাগ করতে এবং অন্য চাষিদের পাশে থাকতে লগ ইন করুন।"
+
+msgid "Log in to join"
+msgstr "যোগ দিতে লগ ইন করুন"
+
+msgid "Grove · farm operations"
+msgstr "গ্রোভ · খামার পরিচালনা"
+
+msgid "Grove farm operations | Canopy"
+msgstr "Canopy-তে গ্রোভ খামার পরিচালনা"
+
+msgid "Explore Grove, Canopy’s farm operations workspace for mapping land, tracking tree batches, and coordinating field teams across Bangladesh."
+msgstr "বাংলাদেশে জমির মানচিত্র তৈরি, গাছের ব্যাচের অগ্রগতি অনুসরণ, এবং মাঠকর্মী দলের কাজ সমন্বয়ের জন্য Canopy-র গ্রোভ খামার পরিচালনা কর্মক্ষেত্র ঘুরে দেখুন।"
+
+msgid "A clearer view of everything growing on your land."
+msgstr "আপনার জমিতে যা কিছু বেড়ে উঠছে, সবকিছুর স্পষ্ট চিত্র।"
+
+msgid "Bring farm maps, tree batches, field tasks, and your team into one calm workspace."
+msgstr "খামারের মানচিত্র, গাছের ব্যাচ, মাঠের কাজ ও দলকে এক সহজ কর্মক্ষেত্রে আনুন।"
+
+msgid "Log in to explore Grove"
+msgstr "গ্রোভ দেখতে লগ ইন করুন"
+
+msgid "Illustrative Grove workspace preview"
+msgstr "গ্রোভ কর্মক্ষেত্রের নমুনা"
+
+msgid "Green Valley Farm"
+msgstr "গ্রিন ভ্যালি ফার্ম"
+
+msgid "Example workspace"
+msgstr "নমুনা কর্মক্ষেত্র"
+
+msgid "Preview"
+msgstr "পূর্বরূপ"
+
+msgid "Overview"
+msgstr "সারসংক্ষেপ"
+
+msgid "Plots"
+msgstr "প্লট"
+
+msgid "Tree batches"
+msgstr "গাছের ব্যাচ"
+
+msgid "Tasks"
+msgstr "কাজ"
+
+msgid "Land"
+msgstr "জমি"
+
+msgid "North plot"
+msgstr "উত্তর প্লট"
+
+msgid "Mapped workspace"
+msgstr "মানচিত্রে চিহ্নিত কর্মক্ষেত্র"
+
+msgid "Planting"
+msgstr "গাছ লাগানো"
+
+msgid "Records by species and date"
+msgstr "প্রজাতি ও তারিখ অনুযায়ী তথ্য"
+
+msgid "Field work"
+msgstr "মাঠের কাজ"
+
+msgid "Team tasks"
+msgstr "দলের কাজ"
+
+msgid "Shared progress"
+msgstr "সবার সঙ্গে অগ্রগতি"
+
+msgid "Illustrative screen — your workspace shows your farm data."
+msgstr "নমুনা পর্দা — আপনার কর্মক্ষেত্রে আপনার খামারের তথ্য দেখানো হবে।"
+
+msgid "Map your land"
+msgstr "জমির মানচিত্র তৈরি করুন"
+
+msgid "Keep plots and planting locations organized in one place."
+msgstr "প্লট ও গাছ লাগানোর স্থান এক জায়গায় গুছিয়ে রাখুন।"
+
+msgid "Track each batch"
+msgstr "প্রতিটি ব্যাচের হিসাব রাখুন"
+
+msgid "Record species, planting dates, quantities, and care over time."
+msgstr "সময়ের সঙ্গে প্রজাতি, লাগানোর তারিখ, পরিমাণ ও পরিচর্যার তথ্য রাখুন।"
+
+msgid "Coordinate field work"
+msgstr "মাঠের কাজ সমন্বয় করুন"
+
+msgid "Give your team a shared view of tasks and farm progress."
+msgstr "আপনার দলকে কাজ ও খামারের অগ্রগতির একটি সম্মিলিত চিত্র দিন।"
+
+msgid "Choose a tree to log care | Canopy"
+msgstr "পরিচর্যার তথ্য দিতে একটি গাছ বেছে নিন | Canopy"
+
+msgid "Grove care"
+msgstr "গ্রোভ পরিচর্যা"
+
+msgid "Which tree did you care for?"
+msgstr "আপনি কোন গাছটির পরিচর্যা করেছেন?"
+
+msgid "Choose one of your trees to record watering or another care update."
+msgstr "পানি দেওয়া বা অন্য পরিচর্যার তথ্য লিখতে আপনার একটি গাছ বেছে নিন।"
+
+msgid "Your trees"
+msgstr "আপনার গাছগুলো"
+
+msgid "Tree"
+msgstr "গাছ"
+
+msgid "Add a tree before logging its care."
+msgstr "পরিচর্যার তথ্য লেখার আগে একটি গাছ যোগ করুন।"
+
+msgid "Community leaderboard | Canopy"
+msgstr "কমিউনিটি লিডারবোর্ড | Canopy"
+
+msgid "Community leaderboard"
+msgstr "কমিউনিটি লিডারবোর্ড"
+
+msgid "Impact reactions and unlocked achievement points both count."
+msgstr "অবদান-প্রতিক্রিয়া ও অর্জিত ব্যাজের পয়েন্ট—দুটিই গণনা করা হয়।"
+
+msgid "Grower rankings"
+msgstr "চাষিদের ক্রমতালিকা"
+
+msgid "badge points"
+msgstr "ব্যাজ পয়েন্ট"
+
+msgid "Find your people"
+msgstr "আপনার মানুষদের খুঁজুন"
+
+msgid "Good things grow together."
+msgstr "একসঙ্গে বেড়ে ওঠে সুন্দর ভবিষ্যৎ।"
+
+msgid "Meet gardeners and find a little inspiration for what you’re growing."
+msgstr "বাগানপ্রেমীদের সঙ্গে পরিচিত হোন এবং আপনার বাগানের জন্য অনুপ্রেরণা খুঁজুন।"
+
+msgid "All species"
+msgstr "সব প্রজাতি"
+
+msgid "Location"
+msgstr "অবস্থান"
+
+msgid "Everywhere"
+msgstr "সব জায়গা"
+
+msgid "Filter stories"
+msgstr "গল্প বাছাই করুন"
+
+msgid "Search all"
+msgstr "সবকিছু খুঁজুন"
+
+msgid "Discover sections"
+msgstr "আবিষ্কারের বিভাগ"
+
+msgid "Garden stories"
+msgstr "বাগানের গল্প"
+
+msgid "Gardeners to know"
+msgstr "পরিচিত হওয়ার মতো বাগানপ্রেমী"
+
+msgid "See what’s growing"
+msgstr "কী বেড়ে উঠছে দেখুন"
+
+msgid "Your garden circle is ready to grow."
+msgstr "আপনার বাগানপ্রেমীদের পরিসর আরও বাড়তে প্রস্তুত।"
+
+msgid "Growing in the community"
+msgstr "কমিউনিটিতে বেড়ে উঠছে"
+
+msgid "Open the feed"
+msgstr "ফিড খুলুন"
+
+msgid "by"
+msgstr "লিখেছেন"
+
+msgid "The next story could be yours."
+msgstr "পরের গল্পটি হতে পারে আপনার।"
+
+msgid "Today’s Garden Challenge"
+msgstr "আজকের বাগান পরিচর্যার চ্যালেঞ্জ"
+
+msgid "Small steps count. Take a moment to grow something good today."
+msgstr "ছোট পদক্ষেপও গুরুত্বপূর্ণ। আজ ভালো কিছু বাড়াতে একটু সময় দিন।"
+
+msgid "This week"
+msgstr "এই সপ্তাহ"
+
+msgid "Recent challenges"
+msgstr "সাম্প্রতিক চ্যালেঞ্জ"
+
+msgid "joined"
+msgstr "জন যোগ দিয়েছেন"
+
+msgid "New challenges arrive each day."
+msgstr "প্রতিদিন নতুন চ্যালেঞ্জ আসে।"
+
+msgid "Challenge completed — well done!"
+msgstr "চ্যালেঞ্জ সম্পন্ন হয়েছে — দারুণ করেছেন!"
+
+msgid "A note about your challenge"
+msgstr "আপনার চ্যালেঞ্জ সম্পর্কে একটি নোট"
+
+msgid "optional"
+msgstr "ঐচ্ছিক"
+
+msgid "What did you notice or do?"
+msgstr "আপনি কী লক্ষ্য করেছেন বা করেছেন?"
+
+msgid "Mark as complete"
+msgstr "সম্পন্ন হিসেবে চিহ্নিত করুন"
+
+msgid "Add a tree"
+msgstr "একটি গাছ যোগ করুন"
+
+msgid "Record a planting and share its story."
+msgstr "গাছ লাগানোর তথ্য লিখুন এবং তার গল্প ভাগ করুন।"
+
+msgid "Share a garden update"
+msgstr "বাগানের খবর ভাগ করুন"
+
+msgid "Post a new moment from your garden."
+msgstr "আপনার বাগানের নতুন মুহূর্ত পোস্ট করুন।"
+
+msgid "Change language"
+msgstr "ভাষা পরিবর্তন করুন"
+
+msgid "Reduce motion"
+msgstr "গতি কমান"
+
+msgid "Limit animations and transitions on this device."
+msgstr "এই ডিভাইসে অ্যানিমেশন ও ট্রানজিশন সীমিত করুন।"
+
+msgid "Share this tree story"
+msgstr "গাছের গল্পটি শেয়ার করুন"
+
+msgid "Share with an app"
+msgstr "কোনো অ্যাপে শেয়ার করুন"
+
+msgid "Link copied"
+msgstr "লিংক কপি হয়েছে"
+
+msgid "Copy link"
+msgstr "লিংক কপি করুন"
+
+msgid "Share story"
+msgstr "গল্প শেয়ার করুন"
+
+msgid "Close filters"
+msgstr "ফিল্টার বন্ধ করুন"
+
+msgid "Apply filters"
+msgstr "ফিল্টার প্রয়োগ করুন"
+
+msgid "Explore by species"
+msgstr "প্রজাতি অনুযায়ী দেখুন"
+
+msgid "Tree species"
+msgstr "গাছের প্রজাতি"
+
+msgid "Active challenge"
+msgstr "চলমান চ্যালেঞ্জ"
+
+msgid "Daily Garden Challenge"
+msgstr "দৈনিক বাগান পরিচর্যার চ্যালেঞ্জ"
+
+msgid "%(unread)s unread notification"
+msgid_plural "%(unread)s unread notifications"
+msgstr[0] "অপঠিত বিজ্ঞপ্তি %(unread)sটি"
+msgstr[1] "অপঠিত বিজ্ঞপ্তি %(unread)sটি"

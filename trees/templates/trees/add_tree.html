@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static i18n %}
 {% block title %}Share a tree · Canopy{% endblock %}
 {% block content %}
 <main class="tree-compose">
@@ -44,6 +44,12 @@
                     {{ form.species.label_tag }}
                     <div class="tree-species-field">{{ form.species }}<span aria-hidden="true">✳</span></div>
                     {{ form.species.errors }}
+                </div>
+                <div class="tree-form-field">
+                    {{ form.color_tag.label_tag }}
+                    {{ form.color_tag }}
+                    {{ form.color_tag.errors }}
+                    <small>{% trans "Optional: use a color to group this tree in your garden." %}</small>
                 </div>
                 <div class="tree-form-field tree-form-field--full">
                     {{ form.caption.label_tag }}

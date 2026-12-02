@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Appearance settings" %} · Canopy{% endblock %}
+{% block content %}
+<main class="settings-shell appearance-public-page">
+    <header class="settings-header">
+        <p class="settings-breadcrumb"><a href="{% url 'home' %}">{% trans "Home" %}</a><span aria-hidden="true">/</span> {% trans "Appearance" %}</p>
+        <h1>{% trans "Make Canopy feel like yours" %}</h1>
+        <p>{% trans "Preview your colors and comfort settings. Your choices stay in this browser until you sign in." %}</p>
+    </header>
+    {% include "partials/_appearance_controls.html" %}
+</main>
+{% endblock %}

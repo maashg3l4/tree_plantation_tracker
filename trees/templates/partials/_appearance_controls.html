@@ -1,0 +1,112 @@
+{% load i18n %}
+<section class="appearance-settings" data-appearance-controls
+         data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}"
+         data-save-url="{% url 'save_appearance_preferences' %}"
+         data-saved-device="{% trans 'Saved on this device.' %}"
+         data-synced-account="{% trans 'Synced to your Canopy account.' %}"
+         data-save-error="{% trans 'Your appearance settings could not be saved.' %}"
+         data-storage-error="{% trans 'Your browser could not save these preferences.' %}">
+    <header class="appearance-intro">
+        <p class="eyebrow">{% trans "Your Canopy, your way" %}</p>
+        <h2>{% trans "Appearance" %}</h2>
+        <p>{% trans "Choose colors, comfortable text, and a layout that feels right. Changes preview instantly." %}</p>
+    </header>
+
+    <div class="appearance-preview-layout">
+        <section class="appearance-preview-card" aria-label="{% trans 'Live appearance preview' %}">
+            <div class="appearance-preview-topline">
+                <span class="appearance-preview-brand"><span aria-hidden="true">✳</span> Canopy</span>
+                <span class="appearance-preview-avatar" aria-hidden="true">G</span>
+            </div>
+            <p class="eyebrow">{% trans "A little garden story" %}</p>
+            <article class="appearance-preview-tree" data-tree-color-tag="forest">
+                <div class="appearance-preview-tree-heading">
+                    <span class="appearance-preview-tree-icon" aria-hidden="true">✳</span>
+                    <span><strong>{% trans "Mango tree" %}</strong><small>{% trans "Planted in your garden" %}</small></span>
+                </div>
+                <div class="appearance-preview-photo" aria-hidden="true"><span>✿</span></div>
+                <p>{% trans "A new season, a little more shade." %}</p>
+                <button type="button" class="appearance-preview-action">{% trans "Growing well" %}</button>
+            </article>
+        </section>
+
+        <section class="appearance-control-group" aria-labelledby="appearance-mode-heading">
+            <div class="appearance-group-heading">
+                <div><h3 id="appearance-mode-heading">{% trans "Theme" %}</h3><p>{% trans "Set the light around your garden." %}</p></div>
+            </div>
+            <div class="appearance-mode-grid">
+                {% for value, label in appearance_modes %}
+                    <button class="appearance-mode-card" type="button" data-mode-choice="{{ value }}" aria-pressed="false">
+                        <span class="appearance-mode-swatch appearance-mode-swatch--{{ value }}" aria-hidden="true"><i></i></span>
+                        <strong>{% trans label %}</strong>
+                        {% if value == "seasonal" %}<small>{% trans "Accents follow Bangladesh’s seasons" %}</small>{% endif %}
+                    </button>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+
+    <section class="appearance-control-group" aria-labelledby="appearance-accent-heading">
+        <div class="appearance-group-heading">
+            <div><h3 id="appearance-accent-heading">{% trans "Accent palette" %}</h3><p>{% trans "Choose the color that makes Canopy feel like yours." %}</p></div>
+            <span class="appearance-current-season" data-season-label
+                  data-sheet="{% trans 'Winter · Sheet' %}"
+                  data-basanta="{% trans 'Spring · Basanta' %}"
+                  data-grishma="{% trans 'Summer · Grishma' %}"
+                  data-barsha="{% trans 'Monsoon · Barsha' %}"
+                  data-sharat="{% trans 'Autumn · Sharat' %}"
+                  data-hemanta="{% trans 'Late autumn · Hemanta' %}" hidden></span>
+        </div>
+        <div class="appearance-accent-grid">
+            {% for value, label, description in accent_palettes %}
+                <button class="appearance-accent-card" type="button" data-accent-choice="{{ value }}" aria-pressed="false">
+                    <span class="appearance-accent-preview appearance-accent-preview--{{ value }}" aria-hidden="true">
+                        <i></i><i></i><i></i>
+                    </span>
+                    <strong>{% trans label %}</strong><small>{% trans description %}</small>
+                </button>
+            {% endfor %}
+        </div>
+        <p class="appearance-help" data-seasonal-note hidden>{% trans "Seasonal mode temporarily chooses the accent for the current Bangladeshi season. Your palette choice is saved for other modes." %}</p>
+    </section>
+
+    <section class="appearance-control-group" aria-labelledby="appearance-comfort-heading">
+        <div class="appearance-group-heading">
+            <div><h3 id="appearance-comfort-heading">{% trans "Text comfort" %}</h3><p>{% trans "Adjust reading size and typography for this device." %}</p></div>
+        </div>
+        <label class="appearance-range">
+            <span><strong>{% trans "Text size" %}</strong><output data-font-size-output>100%</output></span>
+            <input type="range" min="90" max="125" step="5" value="100" data-font-size-control>
+            <span class="appearance-range-ends"><small>{% trans "Smaller" %}</small><small>{% trans "Larger" %}</small></span>
+        </label>
+        <label class="appearance-toggle">
+            <input type="checkbox" data-dyslexia-control>
+            <span><strong>{% trans "Dyslexia-friendly font" %}</strong><small>{% trans "Use a more distinct, spacious typeface where available." %}</small></span>
+        </label>
+    </section>
+
+    <section class="appearance-control-group" aria-labelledby="appearance-density-heading">
+        <div class="appearance-group-heading">
+            <div><h3 id="appearance-density-heading">{% trans "Feed density" %}</h3><p>{% trans "Choose how much breathing room appears between stories." %}</p></div>
+        </div>
+        <div class="appearance-density-grid">
+            <button type="button" class="appearance-density-card" data-density-choice="comfortable" aria-pressed="false">
+                <span class="density-preview density-preview--comfortable" aria-hidden="true"><i></i><i></i><i></i></span>
+                <strong>{% trans "Comfortable" %}</strong>
+            </button>
+            <button type="button" class="appearance-density-card" data-density-choice="compact" aria-pressed="false">
+                <span class="density-preview density-preview--compact" aria-hidden="true"><i></i><i></i><i></i></span>
+                <strong>{% trans "Compact" %}</strong>
+            </button>
+        </div>
+    </section>
+
+    <label class="appearance-toggle appearance-reduce-motion">
+        <input type="checkbox" data-reduce-motion-control>
+        <span><strong>{% trans "Reduce motion" %}</strong><small>{% trans "Limit non-essential animation and transitions." %}</small></span>
+    </label>
+    <p class="appearance-save-status" data-appearance-status role="status" aria-live="polite"></p>
+    {% if not user.is_authenticated %}
+        <p class="appearance-account-note">{% trans "Your choices are saved in this browser. Sign in to sync them with your account." %} <a href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">{% trans "Sign in" %}</a></p>
+    {% endif %}
+</section>

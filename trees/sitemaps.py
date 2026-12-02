@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.sitemaps import Sitemap
 from django.db.models import Max
@@ -14,7 +15,14 @@ class PublicPagesSitemap(Sitemap):
     priority = 0.7
 
     def items(self):
-        return ("home", "tree_list", "discover", "daily_challenges", "grove_market:listings")
+        items = ["home", "tree_list", "discover", "daily_challenges"]
+        if settings.CANOPY_FEATURE_FLAGS["leaderboard"]:
+            items.append("leaderboard")
+        if settings.CANOPY_FEATURE_FLAGS["grove"]:
+            items.append("grove:workspace")
+        if settings.CANOPY_FEATURE_FLAGS["marketplace"]:
+            items.append("grove_market:listings")
+        return items
 
     def location(self, item):
         return f"{reverse(item)}?lang=en"
@@ -68,6 +76,8 @@ class PublicFarmsSitemap(Sitemap):
     priority = 0.5
 
     def items(self):
+        if not settings.CANOPY_FEATURE_FLAGS["grove"]:
+            return Organization.objects.none()
         return Organization.objects.filter(is_public=True).order_by("pk")
 
     def location(self, item):
@@ -80,6 +90,8 @@ class PublicBatchesSitemap(Sitemap):
     priority = 0.4
 
     def items(self):
+        if not settings.CANOPY_FEATURE_FLAGS["grove"]:
+            return TreeBatch.objects.none()
         return TreeBatch.objects.filter(plot__org__is_public=True).order_by("pk")
 
     def location(self, item):
