@@ -2,8 +2,15 @@ import posixpath
 from uuid import uuid4
 from urllib.parse import urlsplit, urlunsplit
 
+from botocore.config import Config
 from django.core.exceptions import SuspiciousFileOperation
 from storages.backends.s3 import S3Storage
+
+
+SUPABASE_S3_CLIENT_CONFIG = Config(
+    s3={"addressing_style": "path"},
+    request_checksum_calculation="when_required",
+)
 
 
 def use_supabase_direct_storage_endpoint(endpoint_url):
@@ -33,6 +40,10 @@ def use_supabase_direct_storage_endpoint(endpoint_url):
 
 
 class UniqueUploadS3Storage(S3Storage):
+    def __init__(self, **settings):
+        settings.setdefault("client_config", SUPABASE_S3_CLIENT_CONFIG)
+        super().__init__(**settings)
+
     def get_available_name(self, name, max_length=None):
         directory, _ = posixpath.split(name)
         extension = posixpath.splitext(name)[1]
