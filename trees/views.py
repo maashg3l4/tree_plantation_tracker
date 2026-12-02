@@ -11,6 +11,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
 from django.contrib.auth import get_user_model, login, logout, update_session_auth_hash
 from django.core.paginator import Paginator
+from django.contrib.auth.views import redirect_to_login
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import Http404, JsonResponse
 from django.db import DatabaseError
@@ -27,6 +28,8 @@ from django.db.models import Case, Count, F, IntegerField, Prefetch, Q, Sum, Val
 from django.db.models.functions import Coalesce
 from django.db.models.functions import Lower, TruncMonth
 from django.utils import timezone
+from django.utils.translation import gettext
+from django.templatetags.static import static
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
@@ -58,6 +61,7 @@ from .location_data import DISTRICTS, DIVISIONS
 from .forms_auth import EmailLoginForm, OnboardingForm, SignupForm
 from .forms_profile import ProfileForm, UserForm, PasswordChangeForm
 from .impact import refresh_user_impact_score
+from .seo import build_seo
 from .ai_services import AIServiceError, analyze_tree_health, identify_species, image_digest
 from .gamification import record_activity, update_achievement_progress
 from ops.forms import ReportForm
@@ -146,10 +150,26 @@ def landing(request):
     from grove.models import Organization, TreeBatch
 
     tree_totals = TreeBatch.objects.filter(plot__org__is_public=True).aggregate(total=Sum("quantity"))
+    seo = build_seo(
+        request,
+        title="Grow impact together | Canopy",
+        description=(
+            "Plant trees, track their growth, share your garden’s progress, and join "
+            "Canopy growers building a greener future together across Bangladesh."
+        ),
+        structured_data={
+            "@context": "https://schema.org",
+            "@type": "Organization",
+            "name": "Canopy",
+            "url": f"{settings.CANOPY_SITE_URL.rstrip('/')}{request.path}?lang={getattr(request, 'LANGUAGE_CODE', 'en')[:2]}",
+            "logo": f"{settings.CANOPY_SITE_URL.rstrip('/')}{static('trees/icons/icon-512.png')}",
+        },
+    )
     return render(
         request,
         "trees/landing.html",
         {
+            "seo": seo,
             "community_tree_count": Tree.objects.filter(
                 publication_status="published", moderation_status="visible"
             ).count(),
@@ -335,6 +355,12 @@ def user_profile(request, username):
         "posts": posts,
         "tab": tab if tab in {"posts", "garden", "about"} else "posts",
         "is_following": is_following,
+        "viewer_following_count": (
+            request.user.following_relationships.count()
+            if request.user.is_authenticated
+            else 0
+        ),
+        "follow_return_path": f"{request.get_full_path()}#follow-button",
         "post_count": post_count,
         "follower_count": profile_user.follower_relationships.count(),
         "following_count": profile_user.following_relationships.count(),
@@ -345,19 +371,71 @@ def user_profile(request, username):
             user=profile_user, unlocked_at__isnull=False
         ).select_related("achievement")[:6],
     }
+    display_name = profile_user.get_full_name() or profile_user.username
+    profile_image_version = hashlib.sha256(
+        f"{profile.cover_image.name}:{profile.profile_picture.name}".encode()
+    ).hexdigest()[:12]
+    context["seo"] = build_seo(
+        request,
+        title="%(name)s’s garden profile | Canopy",
+        title_args={"name": display_name},
+        description=(
+            "Explore this grower’s public garden profile on Canopy, including shared "
+            "tree stories, planting history, and community contributions from Bangladesh."
+        ),
+        image=(
+            f"{reverse('profile_share_image', args=[profile_user.username])}"
+            f"?v={profile_image_version}"
+        ),
+        image_alt=gettext("Garden profile for %(name)s") % {"name": display_name},
+    )
     response = render(request, "profile/public.html", context)
     if not request.user.is_authenticated:
         response["X-Public-Offline-Cacheable"] = "true"
     return response
 
 
-@login_required
 @require_POST
 def toggle_follow(request, username):
     target = get_object_or_404(get_user_model(), username__iexact=username)
+    if not request.user.is_authenticated:
+        return JsonResponse(
+            {
+                "success": False,
+                "error": gettext("Log in to follow this grower."),
+                "login_required": True,
+            },
+            status=401,
+        )
     if target.pk == request.user.pk:
-        return JsonResponse({"success": False, "error": "You cannot follow yourself."}, status=400)
-    follow, created = UserFollow.objects.get_or_create(follower=request.user, following=target)
+        return JsonResponse(
+            {"success": False, "error": gettext("You cannot follow yourself.")},
+            status=400,
+        )
+
+    desired_state = request.POST.get("following")
+    if desired_state not in (None, "true", "false"):
+        return JsonResponse(
+            {"success": False, "error": gettext("Invalid follow state.")}, status=400
+        )
+    if desired_state is None:
+        currently_following = UserFollow.objects.filter(
+            follower=request.user, following=target
+        ).exists()
+        desired_following = not currently_following
+    else:
+        desired_following = desired_state == "true"
+
+    created = False
+    if desired_following:
+        _, created = UserFollow.objects.get_or_create(
+            follower=request.user, following=target
+        )
+    else:
+        UserFollow.objects.filter(
+            follower=request.user, following=target
+        ).delete()
+
     if created:
         Notification.objects.create(
             user=target,
@@ -367,13 +445,12 @@ def toggle_follow(request, username):
             message=f"{request.user.username} started following you.",
         )
         update_achievement_progress(target)
-    else:
-        follow.delete()
     return JsonResponse(
         {
             "success": True,
-            "following": created,
+            "following": desired_following,
             "follower_count": target.follower_relationships.count(),
+            "following_count": request.user.following_relationships.count(),
         }
     )
 
@@ -445,6 +522,7 @@ def discover(request):
         .values_list("species", flat=True)
         .distinct()
         .order_by("species")
+        [:100]
     )
     location_options = (
         Tree.objects.filter(publication_status="published", moderation_status="visible")
@@ -452,6 +530,7 @@ def discover(request):
         .values_list("district", flat=True)
         .distinct()
         .order_by("district")
+        [:100]
     )
     return render(
         request,
@@ -463,6 +542,14 @@ def discover(request):
             "location_options": location_options,
             "selected_species": species,
             "selected_location": location,
+            "seo": build_seo(
+                request,
+                title="Discover gardeners | Canopy",
+                description=(
+                    "Meet gardeners, discover local planting stories, and find people, "
+                    "ideas, and inspiration to grow a greener community across Bangladesh."
+                ),
+            ),
         },
     )
 
@@ -519,7 +606,20 @@ def search(request):
     return render(
         request,
         "trees/search.html",
-        {"query": query, "people": users, "trees": trees},
+        {
+            "query": query,
+            "people": users,
+            "trees": trees,
+            "seo": build_seo(
+                request,
+                title="Search Canopy | Canopy",
+                description=(
+                    "Search public tree stories and gardener profiles on Canopy to find "
+                    "species, planting ideas, and inspiration from growers across Bangladesh."
+                ),
+                indexable=False,
+            ),
+        },
     )
 
 
@@ -570,7 +670,22 @@ def leaderboard(request):
         .annotate(combined_score=F("impact_points") + F("achievement_points"))
         .order_by("-combined_score", "username")[:50]
     )
-    return render(request, "trees/leaderboard.html", {"leaders": leaders})
+    return render(
+        request,
+        "trees/leaderboard.html",
+        {
+            "leaders": leaders,
+            "seo": build_seo(
+                request,
+                title="Canopy grower leaderboard | Canopy",
+                description=(
+                    "See how Canopy growers are building a greener future through "
+                    "tree planting, community support, and consistent care in Bangladesh."
+                ),
+                indexable=False,
+            ),
+        },
+    )
 
 
 @login_required
@@ -643,9 +758,11 @@ def daily_challenges(request):
         if request.user.is_authenticated
         else False
     )
-    recent = DailyChallenge.objects.filter(challenge_type="daily").prefetch_related(
-        "participants"
-    ).order_by("-date")[:7]
+    recent = (
+        DailyChallenge.objects.filter(challenge_type="daily")
+        .annotate(participant_count=Count("participants", distinct=True))
+        .order_by("-date")[:7]
+    )
     return render(
         request,
         "trees/challenges.html",
@@ -655,6 +772,14 @@ def daily_challenges(request):
             "weekly_challenge": weekly_challenge,
             "weekly_completed": weekly_completed,
             "recent_challenges": recent,
+            "seo": build_seo(
+                request,
+                title="Daily tree-care challenges | Canopy",
+                description=(
+                    "Take part in a daily tree-care challenge, build a lasting planting "
+                    "habit, and share your progress with the Canopy community across Bangladesh."
+                ),
+            ),
         },
     )
 
@@ -690,6 +815,7 @@ def tree_list(request):
     ).select_related(
         'user', 'user__profile'
     ).prefetch_related(
+        'hashtags',
         Prefetch(
             'reactions',
             queryset=Reaction.objects.select_related('user').order_by('-created_at', '-pk')[:5],
@@ -785,6 +911,14 @@ def tree_list(request):
         'page_obj': page_obj,
         'is_paginated': page_obj.has_other_pages(),
         'impact_reaction_types': Reaction.REACTION_TYPES,
+        'seo': build_seo(
+            request,
+            title="Community tree stories | Canopy",
+            description=(
+                "Explore real tree-planting stories from growers across Bangladesh, "
+                "celebrate progress, and share practical inspiration for a greener community."
+            ),
+        ),
     })
     if not request.user.is_authenticated:
         response["X-Public-Offline-Cacheable"] = "true"
@@ -853,7 +987,14 @@ def add_tree(request):
             tree.user = request.user
             image = form.cleaned_data.get('image')
             predictions = request.session.get('species_identifications', {})
-            prediction = predictions.pop(image_digest(image), None) if image else None
+            original_image = request.FILES.get("image")
+            prediction = None
+            if (
+                original_image
+                and original_image.size <= 10 * 1024 * 1024
+                and original_image.content_type in {"image/jpeg", "image/png", "image/webp"}
+            ):
+                prediction = predictions.pop(image_digest(original_image), None)
             if prediction:
                 guess = prediction['predictions'][0]
                 tree.ai_species_guess = guess['name'][:120]
@@ -906,7 +1047,6 @@ def add_tree(request):
         {'form': form, 'divisions': DIVISIONS, 'districts': DISTRICTS},
     )
 
-@login_required
 def tree_detail(request, pk):
     visible_trees = Tree.objects.filter(
         Q(publication_status="published", moderation_status="visible")
@@ -917,13 +1057,18 @@ def tree_detail(request, pk):
             | Q(user=request.user, moderation_status__in=["visible", "hidden"])
         )
     tree = get_object_or_404(visible_trees, pk=pk)
-    health_logs = tree.health_logs.all().order_by('-date')
-    tasks = tree.tasks.all().order_by('scheduled_date')
+    if request.user.is_authenticated:
+        health_logs = tree.health_logs.all().order_by('-date')
+        tasks = tree.tasks.all().order_by('scheduled_date')
+        tree.latest_health_analysis = tree.health_analyses.first()
+    else:
+        health_logs = tree.health_logs.none()
+        tasks = tree.tasks.none()
+        tree.latest_health_analysis = None
     comments = tree.comments.filter(
         moderation_status="visible"
     ).select_related('user').order_by('created_at')
     reactions = tree.reactions.select_related('user').order_by('-created_at')
-    tree.latest_health_analysis = tree.health_analyses.first()
     tree.health_issues_json = json.dumps(tree.latest_health_analysis.issues) if tree.latest_health_analysis else '[]'
     tree.health_recommendations_json = json.dumps(
         tree.latest_health_analysis.recommendations
@@ -959,6 +1104,8 @@ def tree_detail(request, pk):
     task_form = TaskForm()
     # Handle comments
     if request.method == 'POST' and request.POST.get('form_type') == 'comment':
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path(), login_url=reverse("login"))
         text = request.POST.get('comment_text', '').strip()
         if text:
             Comment.objects.create(tree=tree, user=request.user, text=text)
@@ -1017,6 +1164,38 @@ def tree_detail(request, pk):
                 death_reason=reason
             )
             return redirect('tree_detail', pk=tree.pk)
+    display_name = tree.user.get_full_name() or tree.user.username
+    tree_image_url = (
+        f"{reverse('tree_share_image', args=[tree.pk])}"
+        f"?v={int(tree.updated_at.timestamp())}"
+    )
+    canonical_url = f"{settings.CANOPY_SITE_URL.rstrip('/')}{request.path}?lang={getattr(request, 'LANGUAGE_CODE', 'en')[:2]}"
+    seo = build_seo(
+        request,
+        title="%(name)s tree story | Canopy",
+        title_args={"name": tree.name},
+        description=(
+            "Explore a community tree story on Canopy, with its planting date, "
+            "species, care history, and progress shared by a grower in Bangladesh."
+        ),
+        image=tree_image_url,
+        image_alt=gettext("Tree story: %(name)s") % {"name": tree.name},
+        card_type="article",
+        structured_data={
+            "@context": "https://schema.org",
+            "@type": "Article",
+            "headline": tree.name,
+            "author": {"@type": "Person", "name": display_name},
+            "datePublished": (
+                tree.published_at.isoformat()
+                if tree.published_at
+                else tree.date_planted.isoformat()
+            ),
+            "dateModified": tree.updated_at.isoformat(),
+            "image": f"{settings.CANOPY_SITE_URL.rstrip('/')}{tree_image_url}",
+            "mainEntityOfPage": canonical_url,
+        },
+    )
     return render(request, 'trees/tree_detail.html', {
         'tree': tree,
         'health_logs': health_logs,
@@ -1027,6 +1206,7 @@ def tree_detail(request, pk):
         'reactions': reactions,
         'impact_reaction_types': Reaction.REACTION_TYPES,
         'report_form': ReportForm(),
+        'seo': seo,
     })
 
 @login_required

@@ -1,0 +1,191 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: bn\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: trees/templates/profile/public.html
+msgid "Follow"
+msgstr "অনুসরণ করুন"
+
+msgid "Loading section"
+msgstr "বিভাগ লোড হচ্ছে"
+
+msgid "Marketplace pages"
+msgstr "মার্কেটপ্লেসের পৃষ্ঠা"
+
+msgid "Previous page"
+msgstr "আগের পৃষ্ঠা"
+
+msgid "Next page"
+msgstr "পরের পৃষ্ঠা"
+
+msgid "Page %(number)s of %(pages)s"
+msgstr "পৃষ্ঠা %(number)s / %(pages)s"
+
+msgid "This image could not be processed. Please choose another image file."
+msgstr "ছবিটি প্রক্রিয়া করা যায়নি। অনুগ্রহ করে অন্য একটি ছবি বেছে নিন।"
+
+#: trees/templates/profile/public.html
+msgid "Following"
+msgstr "অনুসরণ করছেন"
+
+#: trees/templates/profile/public.html
+msgid "You’re now following this grower."
+msgstr "আপনি এখন এই বাগানপ্রেমীকে অনুসরণ করছেন।"
+
+#: trees/templates/profile/public.html
+msgid "You unfollowed this grower."
+msgstr "আপনি এই বাগানপ্রেমীকে আর অনুসরণ করছেন না।"
+
+#: trees/templates/profile/public.html
+msgid "We couldn’t update your follow. Please try again."
+msgstr "আপনার অনুসরণ পরিবর্তন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+
+#: trees/templates/profile/public.html
+msgid "You’re following"
+msgstr "আপনি অনুসরণ করছেন"
+
+#: trees/templates/profile/public.html
+msgid "Close"
+msgstr "বন্ধ করুন"
+
+#: trees/templates/profile/public.html
+msgid "Grow together"
+msgstr "একসঙ্গে বেড়ে উঠুন"
+
+#: trees/templates/profile/public.html
+msgid "Log in to follow this grower"
+msgstr "এই বাগানপ্রেমীকে অনুসরণ করতে লগ ইন করুন"
+
+#: trees/templates/profile/public.html
+msgid "Join Canopy to keep up with their garden."
+msgstr "তাঁর বাগানের খবর পেতে Canopy-তে যোগ দিন।"
+
+#: trees/templates/profile/public.html
+msgid "Log in"
+msgstr "লগ ইন"
+
+#: trees/templates/profile/public.html
+msgid "Profile stats"
+msgstr "প্রোফাইলের পরিসংখ্যান"
+
+#: trees/templates/profile/public.html
+msgid "Posts"
+msgstr "পোস্ট"
+
+#: trees/templates/profile/public.html
+msgid "Followers"
+msgstr "অনুসারী"
+
+#: trees/views.py
+msgid "Log in to follow this grower."
+msgstr "এই বাগানপ্রেমীকে অনুসরণ করতে লগ ইন করুন।"
+
+#: trees/views.py
+msgid "You cannot follow yourself."
+msgstr "আপনি নিজেকে অনুসরণ করতে পারবেন না।"
+
+#: trees/views.py
+msgid "Invalid follow state."
+msgstr "অনুসরণের অবস্থা সঠিক নয়।"
+
+msgid "Grow impact together | Canopy"
+msgstr "একসঙ্গে সবুজ প্রভাব গড়ি | Canopy"
+
+msgid "Plant trees, track their growth, share your garden’s progress, and join Canopy growers building a greener future together across Bangladesh."
+msgstr "গাছ লাগান, তাদের বৃদ্ধি অনুসরণ করুন, বাগানের অগ্রগতি ভাগ করুন এবং বাংলাদেশজুড়ে সবুজ ভবিষ্যৎ গড়তে ক্যানোপি চাষিদের সঙ্গে যুক্ত হোন।"
+
+msgid "Community tree stories | Canopy"
+msgstr "কমিউনিটির গাছ লাগানোর গল্প | Canopy"
+
+msgid "Explore real tree-planting stories from growers across Bangladesh, celebrate progress, and share practical inspiration for a greener community."
+msgstr "বাংলাদেশের বিভিন্ন এলাকার মানুষের বাস্তব গাছ লাগানোর গল্প দেখুন, তাদের অগ্রগতি উদ্‌যাপন করুন এবং আরও সবুজ কমিউনিটি গড়ার অনুপ্রেরণা ভাগ করে নিন।"
+
+msgid "Discover gardeners | Canopy"
+msgstr "বাগানপ্রেমী খুঁজুন | Canopy"
+
+msgid "Meet gardeners, discover local planting stories, and find people, ideas, and inspiration to grow a greener community across Bangladesh."
+msgstr "বাংলাদেশের বাগানপ্রেমীদের সঙ্গে পরিচিত হোন, স্থানীয় গাছ লাগানোর গল্প খুঁজুন এবং সবুজ পরিবেশ তৈরির জন্য নতুন ধারণা ও অনুপ্রেরণা পান।"
+
+msgid "Search Canopy | Canopy"
+msgstr "Canopy-তে খুঁজুন | Canopy"
+
+msgid "Search public tree stories and gardener profiles on Canopy to find species, planting ideas, and inspiration from growers across Bangladesh."
+msgstr "বাংলাদেশের চাষিদের প্রকাশিত গাছের গল্প ও বাগানপ্রেমীদের প্রোফাইল খুঁজে প্রজাতি, গাছ লাগানোর ধারণা এবং সবুজ কাজের অনুপ্রেরণা পান।"
+
+msgid "Canopy grower leaderboard | Canopy"
+msgstr "Canopy বাগানপ্রেমীদের তালিকা | Canopy"
+
+msgid "See how Canopy growers are building a greener future through tree planting, community support, and consistent care in Bangladesh."
+msgstr "গাছ লাগানো, কমিউনিটির পাশে থাকা এবং নিয়মিত পরিচর্যার মাধ্যমে বাংলাদেশে ক্যানোপির চাষিরা কীভাবে সবুজ ভবিষ্যৎ গড়ছেন তা দেখুন।"
+
+msgid "Daily tree-care challenges | Canopy"
+msgstr "দৈনিক গাছ পরিচর্যার চ্যালেঞ্জ | Canopy"
+
+msgid "Take part in a daily tree-care challenge, build a lasting planting habit, and share your progress with the Canopy community across Bangladesh."
+msgstr "প্রতিদিনের বাগান পরিচর্যার চ্যালেঞ্জে অংশ নিন, গাছ লাগানোর অভ্যাস গড়ুন এবং বাংলাদেশের ক্যানোপি কমিউনিটির সঙ্গে অগ্রগতি ভাগ করে নিন।"
+
+msgid "%(name)s tree story | Canopy"
+msgstr "Canopy-তে %(name)s-এর গাছের গল্প"
+
+msgid "Explore a community tree story on Canopy, with its planting date, species, care history, and progress shared by a grower in Bangladesh."
+msgstr "ক্যানোপিতে একটি গাছ লাগানোর গল্প দেখুন—গাছের প্রজাতি, লাগানোর তারিখ, পরিচর্যার তথ্য ও বাংলাদেশের একজন গাছপ্রেমীর ভাগ করা অগ্রগতি জানুন।"
+
+msgid "Tree story: %(name)s"
+msgstr "%(name)s-এর গাছের গল্প"
+
+msgid "%(name)s’s garden profile | Canopy"
+msgstr "Canopy-তে %(name)s-এর বাগান প্রোফাইল"
+
+msgid "Explore this grower’s public garden profile on Canopy, including shared tree stories, planting history, and community contributions from Bangladesh."
+msgstr "ক্যানোপিতে এই গাছপ্রেমীর উন্মুক্ত বাগান প্রোফাইল দেখুন, গাছ লাগানোর গল্প ও ইতিহাস জানুন এবং বাংলাদেশের কমিউনিটিতে তাঁর অবদান আবিষ্কার করুন।"
+
+msgid "Garden profile for %(name)s"
+msgstr "%(name)s-এর বাগান প্রোফাইল"
+
+msgid "%(name)s farm profile | Canopy"
+msgstr "Canopy-তে %(name)s খামারের প্রোফাইল"
+
+msgid "Explore a public Grove farm profile on Canopy, learn about its tree-planting work, and discover how local growers build greener landscapes."
+msgstr "ক্যানোপিতে একটি উন্মুক্ত গ্রোভ খামারের প্রোফাইল দেখুন, গাছ লাগানোর কাজ জানুন এবং স্থানীয় চাষিরা কীভাবে সবুজ পরিবেশ গড়ছেন তা আবিষ্কার করুন।"
+
+msgid "Public farm profile for %(name)s"
+msgstr "%(name)s-এর উন্মুক্ত খামার প্রোফাইল"
+
+msgid "%(species)s tree batch | Canopy"
+msgstr "Canopy-তে %(species)s গাছের ব্যাচ"
+
+msgid "Trace this public tree batch to its Grove farm, review planting details, and follow the growth of a community restoration project in Bangladesh."
+msgstr "গ্রোভ খামারের এই উন্মুক্ত গাছের ব্যাচের তথ্য দেখুন, কোথায় গাছ লাগানো হয়েছে জানুন এবং বাংলাদেশের একটি পুনরুদ্ধার প্রকল্পের অগ্রগতি অনুসরণ করুন।"
+
+msgid "Grove marketplace | Canopy"
+msgstr "গ্রোভ মার্কেটপ্লেস | Canopy"
+
+msgid "Discover plants, supplies, products, and services from local growing businesses in Canopy’s Bangladesh-focused marketplace, and connect with growers."
+msgstr "ক্যানোপির বাংলাদেশভিত্তিক মার্কেটপ্লেসে স্থানীয় ব্যবসার গাছ, চারা, বাগানের সরঞ্জাম, পণ্য ও সেবা খুঁজুন এবং চাষিদের সঙ্গে যোগাযোগ করুন।"
+
+msgid "A tree growing with the community"
+msgstr "কমিউনিটির সঙ্গে বেড়ে ওঠা একটি গাছ"
+
+msgid "Planted on %(date)s"
+msgstr "%(date)s তারিখে লাগানো হয়েছে"
+
+msgid "Tree story"
+msgstr "গাছের গল্প"
+
+msgid "Planted on Canopy"
+msgstr "Canopy-তে লাগানো"
+
+msgid "A Canopy grower sharing a greener future"
+msgstr "সবুজ ভবিষ্যতের গল্প ভাগ করা একজন Canopy বাগানপ্রেমী"
+
+msgid "Growing since %(year)s"
+msgstr "%(year)s সাল থেকে বেড়ে উঠছে"
+
+msgid "Garden profile"
+msgstr "বাগান প্রোফাইল"
+
+msgid "Growing together on Canopy"
+msgstr "Canopy-তে একসঙ্গে বেড়ে উঠছি"

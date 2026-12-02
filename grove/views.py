@@ -11,6 +11,7 @@ from django.db.models import Count, Sum
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.translation import gettext
 from django.views.decorators.http import require_POST
 
 from .forms import (
@@ -31,6 +32,7 @@ from .models import (
 )
 from .permissions import can_manage, membership_for
 from trees.ai_services import AIServiceError, analyze_tree_health, image_digest
+from trees.seo import build_seo
 
 
 @login_required
@@ -347,7 +349,21 @@ def public_farm(request, slug):
     return render(
         request,
         "grove/public_farm.html",
-        {"org": org, "plots": plots, "tree_count": tree_totals["total"] or 0},
+        {
+            "org": org,
+            "plots": plots,
+            "tree_count": tree_totals["total"] or 0,
+            "seo": build_seo(
+                request,
+                title="%(name)s farm profile | Canopy",
+                title_args={"name": org.name},
+                description=(
+                    "Explore a public Grove farm profile on Canopy, learn about its "
+                    "tree-planting work, and discover how local growers build greener landscapes."
+                ),
+                image_alt=gettext("Public farm profile for %(name)s") % {"name": org.name},
+            ),
+        },
     )
 
 
@@ -357,7 +373,22 @@ def public_batch(request, code):
         qr_batch_code=code,
         plot__org__is_public=True,
     )
-    return render(request, "grove/public_batch.html", {"batch": batch})
+    return render(
+        request,
+        "grove/public_batch.html",
+        {
+            "batch": batch,
+            "seo": build_seo(
+                request,
+                title="%(species)s tree batch | Canopy",
+                title_args={"species": batch.species},
+                description=(
+                    "Trace this public tree batch to its Grove farm, review planting "
+                    "details, and follow the growth of a community restoration project in Bangladesh."
+                ),
+            ),
+        },
+    )
 
 
 @login_required

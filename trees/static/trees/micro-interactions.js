@@ -70,28 +70,91 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.querySelectorAll("[data-follow-url]").forEach((button) => {
     button.addEventListener("click", async () => {
+      if (button.disabled) return;
       const csrfCookie = document.cookie.split("; ").find((item) => item.startsWith("csrftoken="));
       const csrf = csrfCookie?.split("=")[1] || document.querySelector('meta[name="csrf-token"]')?.content;
+      const previousFollowing = button.dataset.following === "true";
+      const nextFollowing = !previousFollowing;
+      const followerCount = document.getElementById("follower-count");
+      const viewerFollowingCount = document.querySelector("[data-viewer-following-count]");
+      const previousFollowerCount = followerCount ? Number(followerCount.textContent) : null;
+      const previousViewerFollowingCount = viewerFollowingCount
+        ? Number(viewerFollowingCount.textContent)
+        : null;
+      const updateState = (following, followers, viewerFollowing) => {
+        button.dataset.following = String(following);
+        button.setAttribute("aria-pressed", String(following));
+        button.classList.toggle("is-following", following);
+        button.textContent = `${following ? button.dataset.followingLabel : button.dataset.followLabel}${following ? " ✓" : ""}`;
+        if (followerCount && followers !== null) followerCount.textContent = String(followers);
+        if (viewerFollowingCount && viewerFollowing !== null) {
+          viewerFollowingCount.textContent = String(viewerFollowing);
+        }
+      };
+
+      updateState(
+        nextFollowing,
+        previousFollowerCount === null
+          ? null
+          : Math.max(0, previousFollowerCount + (nextFollowing ? 1 : -1)),
+        previousViewerFollowingCount === null
+          ? null
+          : Math.max(0, previousViewerFollowingCount + (nextFollowing ? 1 : -1)),
+      );
       button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+      button.classList.add("is-loading");
       try {
         const response = await fetch(button.dataset.followUrl, {
           method: "POST",
-          headers: { "X-CSRFToken": csrf || "", "X-Requested-With": "XMLHttpRequest" },
+          credentials: "same-origin",
+          headers: {
+            "X-CSRFToken": csrf || "",
+            "X-Requested-With": "XMLHttpRequest",
+            "Accept": "application/json",
+            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+          },
+          body: new URLSearchParams({ following: String(nextFollowing) }),
         });
+        const contentType = response.headers.get("content-type") || "";
+        if (!contentType.includes("application/json")) {
+          throw new Error(button.dataset.followError);
+        }
         const result = await response.json();
-        if (!response.ok || !result.success) throw new Error(result.error || "Follow update failed.");
-        button.dataset.following = String(result.following);
-        button.classList.toggle("is-following", result.following);
-        button.textContent = result.following ? "Following ✓" : "Follow";
-        const count = document.getElementById("follower-count");
-        if (count) count.textContent = result.follower_count;
-        showCommunityToast(result.following ? "You’re now following this gardener." : "You unfollowed this gardener.");
+        if (response.status === 401 && result.login_required) {
+          updateState(previousFollowing, previousFollowerCount, previousViewerFollowingCount);
+          document.getElementById("follow-login-sheet")?.showModal();
+          return;
+        }
+        if (!response.ok || !result.success) {
+          throw new Error(result.error || button.dataset.followError);
+        }
+        updateState(result.following, result.follower_count, result.following_count);
+        showCommunityToast(
+          result.following
+            ? button.dataset.followSuccess
+            : button.dataset.unfollowSuccess,
+        );
       } catch (error) {
-        showCommunityToast(error.message || "We couldn’t update your follow. Please try again.");
+        updateState(previousFollowing, previousFollowerCount, previousViewerFollowingCount);
+        showCommunityToast(error.message || button.dataset.followError);
       } finally {
         button.disabled = false;
+        button.setAttribute("aria-busy", "false");
+        button.classList.remove("is-loading");
       }
     });
+  });
+
+  const loginSheet = document.getElementById("follow-login-sheet");
+  document.querySelector("[data-login-sheet-open]")?.addEventListener("click", () => {
+    loginSheet?.showModal();
+  });
+  loginSheet?.querySelector("[data-login-sheet-close]")?.addEventListener("click", () => {
+    loginSheet.close();
+  });
+  loginSheet?.addEventListener("click", (event) => {
+    if (event.target === loginSheet) loginSheet.close();
   });
 
   document.querySelectorAll(".tree-card, .discover-person").forEach((card) => {

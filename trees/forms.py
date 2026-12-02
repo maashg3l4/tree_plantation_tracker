@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from .models import Tree, HealthLog, Task
 from .location_data import COUNTRIES
 from .form_styling import StyledFormMixin
+from .image_optimization import optimize_image_upload
 
 
 class MultipleFileInput(forms.ClearableFileInput):
@@ -72,12 +73,17 @@ class TreeForm(StyledFormMixin, forms.ModelForm):
         images = self.cleaned_data.get("extra_images", [])
         if len(images) > 9:
             raise ValidationError("Add up to 9 extra photos; the cover photo counts as one.")
+        optimized_images = []
         for image in images:
             if image.size > 10 * 1024 * 1024 or image.content_type not in {
                 "image/jpeg", "image/png", "image/webp"
             }:
                 raise ValidationError("Extra photos must be JPEG, PNG, or WebP and 10 MB or smaller.")
-        return images
+            optimized_images.append(optimize_image_upload(image, max_edge=1600))
+        return optimized_images
+
+    def clean_image(self):
+        return optimize_image_upload(self.cleaned_data.get("image"), max_edge=1600)
 
     def clean_video(self):
         video = self.cleaned_data.get("video")

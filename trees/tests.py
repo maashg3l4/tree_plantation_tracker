@@ -3,10 +3,14 @@ import json
 import tempfile
 from datetime import date, timedelta
 from io import BytesIO
+from pathlib import Path
+from urllib.parse import urlsplit
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django import forms
+from django.conf import settings
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -16,9 +20,12 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from .ai_services import AIServiceError, identify_species
 from .daily_jobs import publish_scheduled_posts
+from .forms import TreeForm
 from .gamification import record_activity, update_achievement_progress
 from .impact import refresh_user_impact_score
 from .form_styling import StyledFormMixin
+from .forms_profile import ProfileForm
+from .image_optimization import optimize_image_upload
 from .models import (
     Achievement,
     ChallengeParticipation,
@@ -52,6 +59,62 @@ class StyledWidgetFixture(StyledFormMixin, forms.Form):
     enabled = forms.BooleanField(required=False)
     photo = forms.FileField(required=False)
     hidden = forms.CharField(widget=forms.HiddenInput)
+
+
+class ImageOptimizationTests(TestCase):
+    def make_upload(self, name="photo.png"):
+        buffer = BytesIO()
+        Image.new("RGB", (2400, 1200), "forestgreen").save(buffer, format="PNG")
+        return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
+
+    def assert_webp_bounded(self, upload, max_edge):
+        self.assertTrue(upload.name.endswith(".webp"))
+        with Image.open(upload) as optimized:
+            self.assertEqual(optimized.format, "WEBP")
+            self.assertLessEqual(max(optimized.size), max_edge)
+
+    def test_profile_and_tree_form_cleaners_optimize_uploaded_images(self):
+        profile_form = ProfileForm()
+        profile_form.cleaned_data = {"profile_picture": self.make_upload()}
+        self.assert_webp_bounded(profile_form.clean_profile_picture(), 512)
+
+        cover_form = ProfileForm()
+        cover_form.cleaned_data = {"cover_image": self.make_upload("cover.png")}
+        self.assert_webp_bounded(cover_form.clean_cover_image(), 1920)
+
+        tree_form = TreeForm()
+        tree_form.cleaned_data = {"image": self.make_upload("tree.png")}
+        self.assert_webp_bounded(tree_form.clean_image(), 1600)
+
+        extra_form = TreeForm()
+        extra_form.cleaned_data = {"extra_images": [self.make_upload("extra.png")]}
+        self.assert_webp_bounded(extra_form.clean_extra_images()[0], 1600)
+
+    def test_animated_uploads_keep_their_original_format(self):
+        frames = [Image.new("RGB", (16, 16), color) for color in ("red", "green")]
+        buffer = BytesIO()
+        frames[0].save(
+            buffer,
+            format="GIF",
+            save_all=True,
+            append_images=frames[1:],
+            duration=100,
+            loop=0,
+        )
+        upload = SimpleUploadedFile(
+            "animated.gif", buffer.getvalue(), content_type="image/gif"
+        )
+
+        result = optimize_image_upload(upload, max_edge=512)
+
+        self.assertEqual(result.name, "animated.gif")
+        with Image.open(result) as image:
+            self.assertTrue(image.is_animated)
+
+    def test_existing_file_values_are_not_reprocessed(self):
+        existing_file = ContentFile(b"stored image", name="existing.webp")
+
+        self.assertIs(optimize_image_upload(existing_file, max_edge=512), existing_file)
 
 
 class ProfileSettingsTests(TestCase):
@@ -933,6 +996,34 @@ class CommunityCoreTests(TestCase):
             Notification.objects.filter(user=target, notification_type="follow").count(), 1
         )
 
+    def test_follow_desired_state_is_idempotent_and_returns_both_counts(self):
+        follower = self.make_user("idempotent-follower")
+        target = self.make_user("idempotent-target")
+        self.client.force_login(follower)
+        url = reverse("toggle_follow", args=[target.username])
+
+        first_follow = self.client.post(url, {"following": "true"})
+        repeated_follow = self.client.post(url, {"following": "true"})
+        followed_relationship_count = UserFollow.objects.count()
+        first_unfollow = self.client.post(url, {"following": "false"})
+        repeated_unfollow = self.client.post(url, {"following": "false"})
+
+        self.assertEqual(first_follow.status_code, 200)
+        self.assertEqual(first_follow.json()["follower_count"], 1)
+        self.assertEqual(first_follow.json()["following_count"], 1)
+        self.assertTrue(repeated_follow.json()["following"])
+        self.assertEqual(repeated_follow.json()["follower_count"], 1)
+        self.assertEqual(followed_relationship_count, 1)
+        self.assertEqual(UserFollow.objects.count(), 0)
+        self.assertFalse(first_unfollow.json()["following"])
+        self.assertFalse(repeated_unfollow.json()["following"])
+        self.assertEqual(
+            Notification.objects.filter(
+                user=target, notification_type="follow"
+            ).count(),
+            1,
+        )
+
     def test_follow_rejects_self_follow(self):
         user = self.make_user("solo-gardener")
         self.client.force_login(user)
@@ -941,6 +1032,26 @@ class CommunityCoreTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertFalse(UserFollow.objects.exists())
+
+    def test_logged_out_follow_returns_json_401_and_profile_login_sheet(self):
+        target = self.make_user("public-follow-target")
+        url = reverse("toggle_follow", args=[target.username])
+
+        response = self.client.post(url, HTTP_ACCEPT="application/json")
+        profile = self.client.get(reverse("user_profile", args=[target.username]))
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()["login_required"], True)
+        self.assertEqual(response["Content-Type"], "application/json")
+        self.assertContains(profile, "follow-login-sheet")
+        self.assertContains(profile, "Log in to follow this grower")
+        self.assertContains(profile, "next=")
+
+        self.client.cookies["django_language"] = "bn"
+        bangla_profile = self.client.get(
+            reverse("user_profile", args=[target.username])
+        )
+        self.assertContains(bangla_profile, "এই বাগানপ্রেমীকে অনুসরণ করতে লগ ইন করুন")
 
     def test_follow_button_has_csrf_token_for_ajax_request(self):
         follower = self.make_user("csrf-follower")
@@ -991,10 +1102,12 @@ class CommunityCoreTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/javascript")
         self.assertTrue(response["Cache-Control"].startswith("max-age=0"))
-        self.assertContains(response, 'const CACHE_NAME = "tree-garden-v9"')
+        self.assertContains(response, 'const CACHE_NAME = "tree-garden-v11"')
         self.assertContains(response, '"/static/trees/bootstrap.min.css?v=2"')
         self.assertContains(response, '"/static/trees/footer.css?v=7"')
-        self.assertContains(response, '"/static/trees/custom-overrides.css?v=7"')
+        self.assertContains(response, '"/static/trees/custom-overrides.css?v=8"')
+        self.assertContains(response, '"/static/trees/page-navigation.js?v=1"')
+        self.assertContains(response, '"/static/trees/navigation.css?v=1"')
 
     def test_offline_page_cache_opt_in_is_limited_to_anonymous_requests(self):
         anonymous = self.client.get(reverse("tree_list"))
@@ -1004,6 +1117,26 @@ class CommunityCoreTests(TestCase):
 
         self.assertEqual(anonymous["X-Public-Offline-Cacheable"], "true")
         self.assertNotIn("X-Public-Offline-Cacheable", authenticated)
+
+
+class SectionPerformanceTests(TestCase):
+    def test_recent_challenge_counts_are_annotated(self):
+        challenge = DailyChallenge.objects.create(
+            date=timezone.localdate() - timedelta(days=1),
+            title="Counted challenge",
+            description="A recent challenge",
+            challenge_type="daily",
+        )
+        for username in ("challenge-grower-a", "challenge-grower-b"):
+            user = User.objects.create_user(username=username)
+            ChallengeParticipation.objects.create(challenge=challenge, user=user)
+
+        response = self.client.get(reverse("daily_challenges"))
+
+        recent = next(
+            item for item in response.context["recent_challenges"] if item.pk == challenge.pk
+        )
+        self.assertEqual(recent.participant_count, 2)
 
 
 class EngagementEngineTests(TestCase):
@@ -1174,6 +1307,8 @@ class EngagementEngineTests(TestCase):
     def test_post_media_and_hashtags_are_saved_and_searchable(self):
         media_directory = tempfile.TemporaryDirectory()
         self.addCleanup(media_directory.cleanup)
+        image_buffer = BytesIO()
+        Image.new("RGB", (16, 16), "green").save(image_buffer, format="JPEG")
         with override_settings(MEDIA_ROOT=media_directory.name):
             self.client.force_login(self.user)
             response = self.client.post(
@@ -1185,7 +1320,9 @@ class EngagementEngineTests(TestCase):
                     "caption": "Growing together #NativeTrees",
                     "extra_images": [
                         SimpleUploadedFile(
-                            "leaf.jpg", b"image-data", content_type="image/jpeg"
+                            "leaf.jpg",
+                            image_buffer.getvalue(),
+                            content_type="image/jpeg",
                         )
                     ],
                 },
@@ -1221,3 +1358,147 @@ class EngagementEngineTests(TestCase):
         self.assertEqual(authorized.status_code, 200)
         self.assertTrue(authorized.json()["success"])
         run_job.assert_called_once_with()
+
+
+class SEOAndShareMetadataTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username="seo-grower", password="test-password")
+        self.tree = Tree.objects.create(
+            user=self.owner,
+            name="Rain tree",
+            species="Samanea saman",
+            caption="A shade tree planted beside the school.",
+            location="Dhaka",
+            date_planted=date(2025, 6, 1),
+            publication_status="published",
+            moderation_status="visible",
+        )
+
+    def test_home_has_localized_metadata_and_organization_json_ld(self):
+        response = self.client.get(reverse("home"), {"lang": "en"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<meta name="description"')
+        self.assertContains(response, '<meta property="og:type" content="website">')
+        self.assertContains(response, '<meta name="twitter:card" content="summary_large_image">')
+        self.assertContains(response, '<link rel="canonical"')
+        self.assertContains(response, 'hreflang="en"')
+        self.assertContains(response, 'hreflang="bn"')
+        self.assertContains(response, '"@type": "Organization"')
+        self.assertGreaterEqual(len(response.context["seo"]["description"]), 120)
+        self.assertLessEqual(len(response.context["seo"]["description"]), 155)
+
+        bangla = self.client.get(reverse("home"), {"lang": "bn"})
+        self.assertEqual(bangla.context["seo"]["locale"], "bn_BD")
+        self.assertIn("গাছ লাগান", bangla.context["seo"]["description"])
+        self.assertGreaterEqual(len(bangla.context["seo"]["description"]), 120)
+        self.assertLessEqual(len(bangla.context["seo"]["description"]), 155)
+
+    def test_published_tree_story_is_public_but_private_care_data_is_not(self):
+        source = BytesIO()
+        Image.new("RGB", (48, 48), "#dc2626").save(source, format="PNG")
+        self.tree.image.save(
+            "seo-share.png",
+            ContentFile(source.getvalue()),
+            save=True,
+        )
+        self.addCleanup(self.tree.image.delete, save=False)
+        self.tree.health_logs.create(
+            date=date(2025, 6, 2),
+            health_status="Healthy",
+            notes="Private watering notes",
+        )
+        self.tree.tasks.create(
+            task_type="Watering",
+            scheduled_date=date(2025, 6, 3),
+        )
+        response = self.client.get(reverse("tree_detail", args=[self.tree.pk]), {"lang": "en"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "A shade tree planted beside the school.")
+        self.assertNotContains(response, "Private watering notes")
+        self.assertNotContains(response, "Watering")
+        self.assertNotContains(response, 'name="comment_text"')
+        self.assertContains(response, '<meta property="og:type" content="article">')
+        self.assertContains(response, '"@type": "Article"')
+        self.assertIn("share/tree/", response.context["seo"]["image"])
+        comment_response = self.client.post(
+            reverse("tree_detail", args=[self.tree.pk]),
+            {"form_type": "comment", "comment_text": "A public comment"},
+        )
+        self.assertEqual(comment_response.status_code, 302)
+        self.assertTrue(comment_response["Location"].startswith(reverse("login")))
+        self.assertEqual(self.tree.comments.count(), 0)
+
+        image_url = urlsplit(response.context["seo"]["image"])
+        image_response = self.client.get(f"{image_url.path}?{image_url.query}")
+        self.assertEqual(image_response.status_code, 200)
+        self.assertEqual(image_response["Content-Type"], "image/png")
+        self.assertEqual(image_response["X-Robots-Tag"], "noindex, nofollow")
+        with Image.open(BytesIO(image_response.content)) as card:
+            self.assertEqual(card.size, (1200, 630))
+            self.assertEqual(card.getpixel((20, 20)), (220, 38, 38))
+        bangla_image = self.client.get(
+            f"{image_url.path}?{image_url.query}&lang=bn"
+        )
+        self.assertNotEqual(image_response.content, bangla_image.content)
+
+        self.tree.moderation_status = "hidden"
+        self.tree.save(update_fields=["moderation_status"])
+        self.assertEqual(
+            self.client.get(reverse("tree_detail", args=[self.tree.pk])).status_code,
+            404,
+        )
+
+    def test_profile_share_card_and_public_sitemap(self):
+        profile_response = self.client.get(
+            reverse("user_profile", args=[self.owner.username]),
+            {"lang": "en"},
+        )
+        self.assertEqual(profile_response.status_code, 200)
+        self.assertIn("share/profile/", profile_response.context["seo"]["image"])
+        profile_image_url = urlsplit(profile_response.context["seo"]["image"])
+        image_response = self.client.get(
+            f"{profile_image_url.path}?{profile_image_url.query}"
+        )
+        self.assertEqual(image_response.status_code, 200)
+        with Image.open(BytesIO(image_response.content)) as card:
+            self.assertEqual(card.size, (1200, 630))
+
+        sitemap = self.client.get(reverse("sitemap"))
+        self.assertEqual(sitemap.status_code, 200)
+        self.assertContains(sitemap, f"/{self.tree.pk}/?lang=en")
+        self.assertContains(sitemap, f"/u/{self.owner.username}/?lang=en")
+        self.assertNotContains(sitemap, "/settings/")
+
+        robots = self.client.get(reverse("robots_txt"))
+        self.assertEqual(robots.status_code, 200)
+        self.assertContains(robots, f"Sitemap: {settings.CANOPY_SITE_URL}/sitemap.xml")
+        self.assertContains(robots, "Disallow: /settings/")
+
+    def test_favicon_and_manifest_reference_real_png_icons(self):
+        icon_directory = Path(settings.BASE_DIR) / "trees" / "static" / "trees" / "icons"
+        for filename, dimensions in (
+            ("icon-32.png", (32, 32)),
+            ("apple-touch-icon.png", (180, 180)),
+            ("icon-192.png", (192, 192)),
+            ("icon-512.png", (512, 512)),
+            ("canopy-social.png", (1200, 630)),
+        ):
+            with Image.open(icon_directory / filename) as icon:
+                self.assertEqual(icon.size, dimensions)
+        from .social_cards import _font
+
+        self.assertIsNotNone(_font(24).getmask("বাংলা").getbbox())
+        manifest = (icon_directory.parent / "manifest.webmanifest").read_text(encoding="utf-8")
+        self.assertIn("icon-192.png", manifest)
+        self.assertIn("icon-512.png", manifest)
+
+    def test_authentication_and_logged_in_pages_are_not_indexable(self):
+        login_page = self.client.get(reverse("login"))
+        self.assertContains(login_page, '<meta name="robots" content="noindex,nofollow">')
+
+        self.client.force_login(self.owner)
+        settings_page = self.client.get(reverse("settings"))
+        self.assertEqual(settings_page.status_code, 200)
+        self.assertContains(settings_page, '<meta name="robots" content="noindex,nofollow">')

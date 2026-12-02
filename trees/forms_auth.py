@@ -7,6 +7,7 @@ import re
 
 from .models import Profile
 from .form_styling import StyledFormMixin
+from .image_optimization import optimize_image_upload
 
 
 User = get_user_model()
@@ -113,4 +114,4 @@ class OnboardingForm(StyledFormMixin, forms.Form):
         image = self.cleaned_data.get("profile_picture")
         if image and image.size > 5 * 1024 * 1024:
             raise forms.ValidationError("Profile photos must be 5 MB or smaller.")
-        return image
+        return optimize_image_upload(image, max_edge=512)

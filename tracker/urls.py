@@ -4,10 +4,31 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.views.generic import TemplateView
 from django.views.decorators.cache import never_cache
+from django.contrib.sitemaps.views import sitemap
+
+from trees.seo_views import robots_txt
+from trees.sitemaps import (
+    PublicBatchesSitemap,
+    PublicFarmsSitemap,
+    PublicPagesSitemap,
+    PublicProfilesSitemap,
+    PublicTreesSitemap,
+)
+
+
+sitemaps = {
+    "pages": PublicPagesSitemap,
+    "trees": PublicTreesSitemap,
+    "profiles": PublicProfilesSitemap,
+    "farms": PublicFarmsSitemap,
+    "batches": PublicBatchesSitemap,
+}
 
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path("robots.txt", robots_txt, name="robots_txt"),
+    path("sitemap.xml", sitemap, {"sitemaps": sitemaps}, name="sitemap"),
     path("ops/", include(("ops.urls", "ops"), namespace="ops")),
     path(
         "report/<str:content_type>/<int:object_id>/",

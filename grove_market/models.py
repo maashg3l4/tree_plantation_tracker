@@ -38,6 +38,12 @@ class MarketplaceListing(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["status", "-created_at"],
+                name="market_status_created_idx",
+            ),
+        ]
 
     def __str__(self):
         return self.title

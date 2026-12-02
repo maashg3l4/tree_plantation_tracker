@@ -2,10 +2,21 @@ from django.urls import path
 from django.contrib.auth import views as auth_views
 from . import views
 from . import views_additional
+from . import seo_views
 
 urlpatterns = [
     path('api/status/', views.system_status, name='system_status'),
     path('api/newsletter/subscribe/', views.newsletter_subscribe, name='newsletter_subscribe'),
+    path(
+        'share/tree/<int:pk>.png',
+        seo_views.tree_share_image,
+        name='tree_share_image',
+    ),
+    path(
+        'share/profile/<str:username>.png',
+        seo_views.profile_share_image,
+        name='profile_share_image',
+    ),
     path(
         'newsletter/unsubscribe/<uuid:token>/',
         views.newsletter_unsubscribe,

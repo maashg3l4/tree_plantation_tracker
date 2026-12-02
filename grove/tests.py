@@ -76,6 +76,8 @@ class GroveWorkspaceTests(TestCase):
         public_response = self.client.get(reverse("grove:public_farm", args=[self.org.slug]))
         self.assertEqual(public_response.status_code, 200)
         self.assertContains(public_response, "Green Valley Farm")
+        self.assertGreaterEqual(len(public_response.context["seo"]["description"]), 120)
+        self.assertLessEqual(len(public_response.context["seo"]["description"]), 155)
         self.org.is_public = False
         self.org.save(update_fields=["is_public"])
         private_response = self.client.get(reverse("grove:public_farm", args=[self.org.slug]))
@@ -140,6 +142,11 @@ class GroveWorkspaceTests(TestCase):
         )
         self.assertEqual(public_response.status_code, 200)
         self.assertContains(public_response, "Teak")
+        self.assertGreaterEqual(len(public_response.context["seo"]["description"]), 120)
+        self.assertLessEqual(len(public_response.context["seo"]["description"]), 155)
+        sitemap = self.client.get(reverse("sitemap"))
+        self.assertContains(sitemap, f"/grove/farm/{self.org.slug}/?lang=en")
+        self.assertContains(sitemap, f"/grove/batch/{batch.qr_batch_code}/?lang=en")
 
         self.client.force_login(self.owner)
         qr_response = self.client.get(
@@ -329,6 +336,36 @@ class GroveWorkspaceTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response["Content-Disposition"].startswith('attachment; filename="certificate'))
         self.assertTrue(response["Content-Disposition"].endswith('.pdf"'))
+
+    def test_marketplace_paginates_and_preserves_filters(self):
+        for index in range(13):
+            MarketplaceListing.objects.create(
+                org=self.org,
+                listing_type="sell",
+                title=f"Seedling offer {index}",
+                category="Seedlings",
+                description="Locally grown seedlings.",
+                region="Dhaka",
+                created_by=self.owner,
+            )
+
+        response = self.client.get(
+            reverse("grove_market:listings"),
+            {"type": "sell", "region": "Dhaka"},
+        )
+
+        page = response.context["page_obj"]
+        self.assertEqual(page.paginator.count, 13)
+        self.assertEqual(len(response.context["listings"]), 12)
+        self.assertTrue(page.has_next())
+        self.assertContains(response, "type=sell&amp;region=Dhaka&amp;page=2")
+
+        second_page = self.client.get(
+            reverse("grove_market:listings"),
+            {"type": "sell", "region": "Dhaka", "page": 2},
+        )
+        self.assertEqual(second_page.context["page_obj"].number, 2)
+        self.assertEqual(len(second_page.context["listings"]), 1)
 
     def test_market_listing_creation_requires_a_manager_and_is_public(self):
         self.client.force_login(self.worker)

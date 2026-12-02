@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.sitemaps",
     'trees',
     "grove",
     "grove_market",
@@ -50,6 +51,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "trees.middleware.QueryLanguageMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -152,6 +154,9 @@ AUTH_PASSWORD_VALIDATORS = [
 LANGUAGE_CODE = "en-us"
 LANGUAGES = [("en", "English"), ("bn", "বাংলা")]
 LOCALE_PATHS = [BASE_DIR / "locale"]
+CANOPY_SITE_URL = os.environ.get(
+    "CANOPY_SITE_URL", "https://tree-plantation-tracker-new.vercel.app"
+).rstrip("/")
 CANOPY_FOOTER_URLS = {
     "facebook": os.environ.get("CANOPY_FACEBOOK_URL", ""),
     "instagram": os.environ.get("CANOPY_INSTAGRAM_URL", ""),

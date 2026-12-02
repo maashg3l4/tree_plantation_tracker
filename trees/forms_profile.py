@@ -7,9 +7,18 @@ from datetime import timedelta
 
 from .models import Profile
 from .form_styling import StyledFormMixin
+from .image_optimization import optimize_image_upload
 
 
 class ProfileForm(StyledFormMixin, forms.ModelForm):
+    def clean_profile_picture(self):
+        return optimize_image_upload(
+            self.cleaned_data.get("profile_picture"), max_edge=512
+        )
+
+    def clean_cover_image(self):
+        return optimize_image_upload(self.cleaned_data.get("cover_image"), max_edge=1920)
+
     class Meta:
         model = Profile
         fields = [
