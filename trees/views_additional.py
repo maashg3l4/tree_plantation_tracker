@@ -19,6 +19,15 @@ def add_health_log(request, pk):
         form = HealthLogForm()
     return render(request, 'trees/add_health_log.html', {'form': form, 'tree': tree})
 
+
+@login_required
+def choose_tree_for_health_log(request):
+    trees = Tree.objects.filter(user=request.user, is_dead=False).order_by(
+        "name", "pk"
+    )
+    return render(request, "trees/choose_tree_for_health_log.html", {"trees": trees})
+
+
 @login_required
 def add_task(request, pk):
     tree = get_object_or_404(Tree, pk=pk, user=request.user)

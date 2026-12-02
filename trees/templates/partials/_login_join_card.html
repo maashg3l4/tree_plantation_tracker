@@ -1,0 +1,9 @@
+{% load i18n %}
+<section class="public-join-card" aria-labelledby="public-join-title">
+    <div>
+        <p class="eyebrow">{% trans "Keep growing with us" %}</p>
+        <h2 id="public-join-title">{% trans "Join the Canopy community" %}</h2>
+        <p>{% trans "Log in to take part, share your progress, and support other growers." %}</p>
+    </div>
+    <a class="primary-action" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">{% trans "Log in to join" %}</a>
+</section>

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Grove farm operations | Canopy" %}{% endblock %}
+{% block content %}
+<main class="grove-shell grove-overview">
+  <section class="grove-overview-hero">
+    <div class="grove-overview-copy">
+      <p class="eyebrow">{% trans "Grove · farm operations" %}</p>
+      <h1>{% trans "A clearer view of everything growing on your land." %}</h1>
+      <p>{% trans "Bring farm maps, tree batches, field tasks, and your team into one calm workspace." %}</p>
+      <a class="primary-action" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">{% trans "Log in to explore Grove" %}</a>
+    </div>
+    <section class="grove-preview-screen" aria-label="{% trans 'Illustrative Grove workspace preview' %}">
+      <header><span><strong>{% trans "Green Valley Farm" %}</strong><small>{% trans "Example workspace" %}</small></span><span class="grove-preview-status">{% trans "Preview" %}</span></header>
+      <div class="grove-preview-tabs"><span>{% trans "Overview" %}</span><span>{% trans "Plots" %}</span><span>{% trans "Tree batches" %}</span><span>{% trans "Tasks" %}</span></div>
+      <div class="grove-preview-stats">
+        <article><small>{% trans "Land" %}</small><strong>{% trans "North plot" %}</strong><span>{% trans "Mapped workspace" %}</span></article>
+        <article><small>{% trans "Planting" %}</small><strong>{% trans "Tree batches" %}</strong><span>{% trans "Records by species and date" %}</span></article>
+        <article><small>{% trans "Field work" %}</small><strong>{% trans "Team tasks" %}</strong><span>{% trans "Shared progress" %}</span></article>
+      </div>
+      <div class="grove-preview-map" aria-hidden="true"><span></span><span></span><span></span><span></span><i></i></div>
+      <p class="grove-preview-caption">{% trans "Illustrative screen — your workspace shows your farm data." %}</p>
+    </section>
+  </section>
+  <section class="grove-overview-features">
+    <article><span aria-hidden="true">01</span><h2>{% trans "Map your land" %}</h2><p>{% trans "Keep plots and planting locations organized in one place." %}</p></article>
+    <article><span aria-hidden="true">02</span><h2>{% trans "Track each batch" %}</h2><p>{% trans "Record species, planting dates, quantities, and care over time." %}</p></article>
+    <article><span aria-hidden="true">03</span><h2>{% trans "Coordinate field work" %}</h2><p>{% trans "Give your team a shared view of tasks and farm progress." %}</p></article>
+  </section>
+  {% include "partials/_login_join_card.html" %}
+</main>
+{% endblock %}

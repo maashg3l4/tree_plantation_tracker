@@ -18,6 +18,20 @@ DEBUG = os.environ.get(
     "DJANGO_DEBUG", "false" if os.environ.get("VERCEL") else "true"
 ).lower() == "true"
 
+
+def _feature_enabled(environment_name, default):
+    value = os.environ.get(environment_name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+CANOPY_FEATURE_FLAGS = {
+    "marketplace": _feature_enabled("CANOPY_FEATURE_MARKETPLACE", False),
+    "grove": _feature_enabled("CANOPY_FEATURE_GROVE", True),
+    "leaderboard": _feature_enabled("CANOPY_FEATURE_LEADERBOARD", True),
+}
+
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
@@ -54,6 +68,7 @@ MIDDLEWARE = [
     "trees.middleware.QueryLanguageMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "trees.middleware.FeatureFlagsMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -78,6 +93,8 @@ TEMPLATES = [
                 "django.template.context_processors.csrf",
                 "trees.context_processors.mobile_navigation",
                 "trees.context_processors.footer_configuration",
+                "trees.context_processors.canopy_features",
+                "trees.context_processors.appearance_preferences",
             ],
         },
     },

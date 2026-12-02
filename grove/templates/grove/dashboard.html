@@ -11,7 +11,7 @@
     {% if membership.role != "worker" %}<a href="{% url 'grove_finance:overview' org.slug %}">Finance</a>
     <a href="{% url 'grove_carbon:overview' org.slug %}">Carbon estimate</a>
     <a href="{% url 'grove_compliance:overview' org.slug %}">Compliance vault</a>{% endif %}
-    <a href="{% url 'grove_market:listings' %}">Marketplace</a>
+    {% if canopy_features.marketplace %}<a href="{% url 'grove_market:listings' %}">Marketplace</a>{% endif %}
   </nav>
   <section class="grove-stat-grid" aria-label="Farm overview">
     <article><span>Registered trees</span><strong>{{ stats.tree_count }}</strong><small>Across all recorded batches</small></article>

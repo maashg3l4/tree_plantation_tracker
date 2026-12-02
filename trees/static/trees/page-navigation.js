@@ -151,7 +151,11 @@
             window.history.replaceState({ canopyNavigation: true, scrollY }, "", finalUrl.href);
         }
 
-        if (document.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        if (
+            document.startViewTransition &&
+            document.documentElement.dataset.reduceMotion !== "true" &&
+            !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
             document.startViewTransition(swap);
         } else {
             swap();

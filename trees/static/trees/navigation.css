@@ -8,10 +8,20 @@
 
 .canopy-skeleton-line,
 .canopy-skeleton-card {
+    position: relative;
+    overflow: hidden;
     display: block;
     border-radius: 0.75rem;
-    background: linear-gradient(90deg, #e7ece8 25%, #f3f6f3 50%, #e7ece8 75%);
-    background-size: 200% 100%;
+    background: var(--color-palette-e7ece8);
+}
+
+.canopy-skeleton-line::after,
+.canopy-skeleton-card::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, var(--color-transparent), var(--color-effect-0c5ffa47), var(--color-transparent));
+    content: "";
+    transform: translateX(-100%);
     animation: canopy-skeleton 1.4s ease-in-out infinite;
 }
 
@@ -30,7 +40,7 @@
 }
 
 @keyframes canopy-skeleton {
-    to { background-position: -200% 0; }
+    to { transform: translateX(100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -42,6 +52,10 @@
 
 .dark .canopy-skeleton-line,
 .dark .canopy-skeleton-card {
-    background: linear-gradient(90deg, #26342d 25%, #34443b 50%, #26342d 75%);
-    background-size: 200% 100%;
+    background: var(--color-palette-26342d);
+}
+
+.dark .canopy-skeleton-line::after,
+.dark .canopy-skeleton-card::after {
+    background: linear-gradient(90deg, var(--color-transparent), var(--color-effect-aeb58663), var(--color-transparent));
 }

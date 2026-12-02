@@ -16,7 +16,7 @@
     </header>
     <div class="feed-list">
         {% for tree in trees %}
-            <article class="tree-card" id="tree-card-{{ tree.id }}">
+            <article class="tree-card" id="tree-card-{{ tree.id }}" data-tree-color-tag="{{ tree.color_tag }}">
                 <header class="tree-card-header">
                     {% if tree.profile_picture %}
                         <img src="{{ tree.profile_picture.url }}" class="tree-avatar" alt="" width="45" height="45" loading="lazy" decoding="async">
@@ -36,9 +36,10 @@
                 </header>
                 <div class="tree-card-content">
                     <h2><a href="{% url 'tree_detail' tree.id %}">{{ tree.name }}{% if tree.species %}<span> · {{ tree.species }}</span>{% endif %}</a></h2>
+                    {% if tree.color_tag %}<span class="tree-color-tag" data-tree-tag-label>{{ tree.get_color_tag_display }}</span>{% endif %}
                     {% if tree.caption %}<p class="tree-caption">{{ tree.caption|linebreaksbr }}</p>{% endif %}
                     {% if tree.image %}
-                        <img src="{{ tree.image.url }}" class="tree-photo" alt="A {{ tree.species|default:'tree' }} named {{ tree.name }}" width="1200" height="900" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}" decoding="async"{% if forloop.first %} fetchpriority="high"{% endif %}>
+                        <img src="{{ tree.image.url }}" class="tree-photo" style="view-transition-name: tree-photo-{{ tree.id }}" alt="A {{ tree.species|default:'tree' }} named {{ tree.name }}" width="1200" height="900" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}" decoding="async"{% if forloop.first %} fetchpriority="high"{% endif %}>
                     {% endif %}
                     {% for media in tree.media.all %}{% if media.media_type == "video" %}<video class="tree-photo" controls preload="metadata"><source src="{{ media.file.url }}"></video>{% else %}<img src="{{ media.file.url }}" class="tree-photo" width="1200" height="900" loading="lazy" decoding="async" alt="More of {{ tree.name }}">{% endif %}{% endfor %}
                     {% if tree.hashtags.all %}<p class="tree-hashtags">{% for hashtag in tree.hashtags.all %}<a href="{% url 'search' %}?q=%23{{ hashtag.tag|urlencode }}">#{{ hashtag.tag }}</a> {% endfor %}</p>{% endif %}

@@ -1,4 +1,5 @@
 {% extends "settings/base_settings.html" %}
+{% load i18n %}
 {% block settings_content %}
 {% if active_section == "profile" %}
   <section class="settings-section" aria-labelledby="settings-profile-title">
@@ -21,7 +22,7 @@
       <div class="settings-form-fields">
         {{ profile_form.as_p }}
       </div>
-      {% if profile.account_type == "personal" %}<a class="settings-secondary-link" href="{% url 'grove:workspace' %}">Create or join a Grove business workspace <span aria-hidden="true">↗</span></a>{% endif %}
+      {% if profile.account_type == "personal" and canopy_features.grove %}<a class="settings-secondary-link" href="{% url 'grove:workspace' %}">Create or join a Grove business workspace <span aria-hidden="true">↗</span></a>{% endif %}
       <div class="settings-form-footer"><span class="settings-save-hint">Only the fields you change will be updated.</span><button type="submit" name="update_profile" class="settings-primary-button" data-save-button disabled>Save changes</button></div>
     </form>
   </section>
@@ -66,13 +67,7 @@
   </section>
 {% elif active_section == "appearance" %}
   <section class="settings-section" aria-labelledby="settings-appearance-title">
-    <header class="settings-section-heading"><div><p class="eyebrow">Set the mood</p><h2 id="settings-appearance-title">Appearance</h2><p>Choose a theme that feels comfortable wherever you are.</p></div></header>
-    <div class="theme-choice-grid" role="group" aria-label="Color theme">
-      <button type="button" class="theme-choice" data-theme-choice="light" aria-pressed="false"><span class="theme-choice-preview theme-choice-preview--light" aria-hidden="true"></span><strong>Light</strong><small>Bright and open</small></button>
-      <button type="button" class="theme-choice" data-theme-choice="dark" aria-pressed="false"><span class="theme-choice-preview theme-choice-preview--dark" aria-hidden="true"></span><strong>Dark</strong><small>Easy on the eyes</small></button>
-      <button type="button" class="theme-choice" data-theme-choice="system" aria-pressed="false"><span class="theme-choice-preview theme-choice-preview--system" aria-hidden="true"></span><strong>System</strong><small>Follow your device</small></button>
-    </div>
-    <p class="settings-note">Your choice is saved on this device and applied across Canopy.</p>
+    {% include "partials/_appearance_controls.html" %}
   </section>
 {% elif active_section == "impact" %}
   <section class="settings-section settings-section--impact" aria-labelledby="impact-dashboard-title">

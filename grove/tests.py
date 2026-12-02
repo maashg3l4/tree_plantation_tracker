@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
@@ -29,6 +29,9 @@ def small_jpeg(name="field.jpg"):
     return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/jpeg")
 
 
+@override_settings(
+    CANOPY_FEATURE_FLAGS={"marketplace": True, "grove": True, "leaderboard": True}
+)
 class GroveWorkspaceTests(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user(username="farm-owner", password="test-password")

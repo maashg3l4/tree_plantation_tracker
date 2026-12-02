@@ -1,11 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Daily Garden Challenge{% endblock %}
+{% load i18n %}
+{% block title %}{% trans "Daily tree-care challenges | Canopy" %}{% endblock %}
 {% block content %}
 <main class="phase4-page challenge-page">
-  <header class="phase4-heading"><p class="eyebrow">{{ challenge.date|date:"l, F j" }} · {{ challenge.category|title }}</p><h1>Today’s Garden Challenge</h1><p>Small steps count. Take a moment to grow something good today.</p></header>
+  <header class="phase4-heading"><p class="eyebrow">{{ challenge.date|date:"l, F j" }} · {{ challenge.category|title }}</p><h1>{% trans "Today’s Garden Challenge" %}</h1><p>{% trans "Small steps count. Take a moment to grow something good today." %}</p></header>
   {% include "trees/partials/challenge_card.html" with challenge=challenge completed=completed user=user %}
-  <h2 class="phase4-subheading">This week</h2>
+  <h2 class="phase4-subheading">{% trans "This week" %}</h2>
   {% include "trees/partials/challenge_card.html" with challenge=weekly_challenge completed=weekly_completed user=user %}
-  <section class="phase4-section"><h2>Recent challenges</h2><div class="challenge-history">{% for item in recent_challenges %}<article><small>{{ item.date|date:"M j" }}</small><strong>{{ item.title }}</strong><span>{{ item.participant_count }} joined</span></article>{% empty %}<p class="phase4-muted">New challenges arrive each day.</p>{% endfor %}</div></section>
+  <section class="phase4-section"><h2>{% trans "Recent challenges" %}</h2><div class="challenge-history">{% for item in recent_challenges %}<article><small>{{ item.date|date:"M j" }}</small><strong>{{ item.title }}</strong><span>{{ item.participant_count }} {% trans "joined" %}</span></article>{% empty %}<p class="phase4-muted">{% trans "New challenges arrive each day." %}</p>{% endfor %}</div></section>
+  {% if not user.is_authenticated %}{% include "partials/_login_join_card.html" %}{% endif %}
 </main>
 {% endblock %}

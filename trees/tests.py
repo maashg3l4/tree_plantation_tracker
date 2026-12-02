@@ -1,10 +1,11 @@
 import hashlib
 import json
+import re
 import tempfile
 from datetime import date, timedelta
 from io import BytesIO
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -19,6 +20,10 @@ from PIL import Image
 from botocore.exceptions import BotoCoreError, ClientError
 
 from .ai_services import AIServiceError, identify_species
+from .appearance import (
+    ACCENT_PALETTES,
+    validate_appearance_preferences,
+)
 from .daily_jobs import publish_scheduled_posts
 from .forms import TreeForm
 from .gamification import record_activity, update_achievement_progress
@@ -153,7 +158,8 @@ class ProfileSettingsTests(TestCase):
         self.assertContains(account, 'name="language"')
 
         appearance = self.client.get('/settings/appearance/')
-        self.assertContains(appearance, 'data-theme-choice="system"')
+        self.assertContains(appearance, 'data-mode-choice="system"')
+        self.assertContains(appearance, 'data-reduce-motion-control')
 
     def test_profile_settings_loads_client_image_upload_preparation(self):
         response = self.client.get('/settings/profile/')
@@ -161,6 +167,197 @@ class ProfileSettingsTests(TestCase):
         self.assertContains(response, 'trees/image-upload.js?v=1')
         self.assertContains(response, 'data-image-upload-preparing=')
         self.assertContains(response, 'data-image-upload-error=')
+        self.assertContains(response, 'trees/motion.css?v=4')
+        self.assertContains(response, 'trees/motion.js?v=2')
+        self.assertContains(response, 'id="canopy-share-sheet"')
+    def test_guest_appearance_settings_are_public_and_bootstrap_defaults(self):
+        self.client.logout()
+        response = self.client.get(reverse("appearance_settings"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-mode-choice="seasonal"')
+        self.assertContains(response, 'data-accent-choice="midnight-teal"')
+        self.assertContains(response, '"authenticated": false')
+        self.assertContains(response, '"saved": false')
+
+    def test_authenticated_preferences_are_validated_and_persisted(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("save_appearance_preferences"),
+            data=json.dumps({
+                "mode": "amoled",
+                "accent": "lotus-pink",
+                "font_size": 115,
+                "dyslexia_font": True,
+                "density": "compact",
+                "reduce_motion": True,
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["success"])
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.appearance_preferences["accent"], "lotus-pink")
+        self.assertEqual(self.user.profile.appearance_preferences["font_size"], 115)
+        self.assertTrue(self.user.profile.appearance_preferences["reduce_motion"])
+
+    def test_invalid_appearance_preferences_are_rejected_without_overwriting(self):
+        profile = self.user.profile
+        profile.appearance_preferences = {"accent": "moss"}
+        profile.save(update_fields=["appearance_preferences"])
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("save_appearance_preferences"),
+            data=json.dumps({"mode": "neon"}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        profile.refresh_from_db()
+        self.assertEqual(profile.appearance_preferences, {"accent": "moss"})
+        with self.assertRaises(ValueError):
+            validate_appearance_preferences({"font_size": True})
+        with self.assertRaises(ValueError):
+            validate_appearance_preferences({"mode": []})
+
+    def test_tree_color_tags_are_editable_only_by_the_owner(self):
+        tree = Tree.objects.create(
+            user=self.user,
+            name="Mango",
+            species="Mango",
+            date_planted=date(2025, 1, 1),
+        )
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("tree_detail", args=[tree.pk]),
+            {"form_type": "color_tag", "color_tag": "moss"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        tree.refresh_from_db()
+        self.assertEqual(tree.color_tag, "moss")
+
+        other_user = User.objects.create_user(
+            username="another-grower",
+            email="another@example.com",
+            password="test-password",
+        )
+        self.client.force_login(other_user)
+        denied = self.client.post(
+            reverse("tree_detail", args=[tree.pk]),
+            {"form_type": "color_tag", "color_tag": "mint"},
+        )
+        self.assertEqual(denied.status_code, 403)
+        tree.refresh_from_db()
+        self.assertEqual(tree.color_tag, "moss")
+
+    def test_semantic_colors_meet_wcag_aa_in_every_palette_and_theme(self):
+        stylesheet = (
+            Path(settings.BASE_DIR) / "trees" / "static" / "trees" / "appearance.css"
+        ).read_text(encoding="utf-8")
+
+        def declarations(selector):
+            match = re.search(
+                re.escape(selector) + r"\s*\{([^}]*)\}",
+                stylesheet,
+                re.DOTALL,
+            )
+            self.assertIsNotNone(match, f"Missing CSS selector: {selector}")
+            return dict(re.findall(r"(--[\w-]+)\s*:\s*([^;]+);", match.group(1)))
+
+        def luminance(color):
+            channels = [int(color[index:index + 2], 16) / 255 for index in (1, 3, 5)]
+            linear = [
+                channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+                for channel in channels
+            ]
+            return sum(value * weight for value, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+        def contrast(first, second):
+            lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
+            return (lighter + 0.05) / (darker + 0.05)
+
+        palettes = declarations(":root")
+        light_semantics = {
+            key: value for key, value in palettes.items()
+            if key.startswith("--color-") and value.startswith("#")
+        }
+        dark_semantics = declarations(':root[data-color-scheme="dark"]')
+        amoled_semantics = declarations(":root.amoled")
+        for accent_id, _label, _description in ACCENT_PALETTES:
+            accent_tokens = declarations(f':root[data-accent="{accent_id}"]')
+            for theme_name, semantic_tokens, accent_name, on_accent_name in (
+                ("light", light_semantics, "--palette-accent-light", "--palette-on-accent-light"),
+                ("dark", {**light_semantics, **dark_semantics}, "--palette-accent-dark", "--palette-on-accent-dark"),
+                ("AMOLED", {**light_semantics, **dark_semantics, **amoled_semantics}, "--palette-accent-dark", "--palette-on-accent-dark"),
+            ):
+                accent = accent_tokens[accent_name]
+                on_accent = accent_tokens[on_accent_name]
+                backgrounds = [
+                    semantic_tokens[name]
+                    for name in (
+                        "--color-page",
+                        "--color-surface",
+                        "--color-surface-raised",
+                        "--color-surface-muted",
+                    )
+                ]
+                text_colors = [
+                    semantic_tokens[name]
+                    for name in (
+                        "--color-text",
+                        "--color-muted",
+                        "--color-success",
+                        "--color-warning",
+                        "--color-danger",
+                        "--color-info",
+                        "--color-insight",
+                    )
+                ]
+                border = semantic_tokens["--color-border"]
+                with self.subTest(palette=accent_id, theme=theme_name):
+                    for foreground in [*text_colors, accent]:
+                        for background in backgrounds:
+                            self.assertGreaterEqual(
+                                contrast(foreground, background),
+                                4.5,
+                                f"{foreground} lacks AA contrast on {background}",
+                            )
+                    for background in backgrounds:
+                        self.assertGreaterEqual(
+                            contrast(border, background),
+                            3,
+                            f"Border lacks non-text contrast on {background}",
+                        )
+                    self.assertGreaterEqual(contrast(on_accent, accent), 4.5)
+                    for foreground, background in (
+                        ("--color-success", "--color-success-soft"),
+                        ("--color-warning", "--color-warning-soft"),
+                        ("--color-danger", "--color-danger-soft"),
+                        ("--color-info", "--color-info-soft"),
+                        ("--color-insight", "--color-insight-soft"),
+                    ):
+                        self.assertGreaterEqual(
+                            contrast(semantic_tokens[foreground], semantic_tokens[background]),
+                            4.5,
+                            f"{foreground} lacks AA contrast on its semantic surface",
+                        )
+
+    def test_discover_renders_filter_sheet_and_species_carousel(self):
+        from .models import Tree
+
+        Tree.objects.create(
+            user=self.user,
+            name="Mango",
+            species="Mango",
+            date_planted="2025-01-01",
+        )
+        response = self.client.get('/discover/')
+
+        self.assertContains(response, 'id="discover-filter-sheet"')
+        self.assertContains(response, 'data-motion-sheet-open="discover-filter-sheet"')
+        self.assertContains(response, 'class="species-carousel"')
 
     def test_account_form_saves_only_account_and_language_fields(self):
         response = self.client.post(
@@ -864,6 +1061,9 @@ class FooterFeatureTests(TestCase):
         self.assertContains(response, reverse("newsletter_subscribe"))
         self.assertContains(response, reverse("system_status"))
         self.assertContains(response, reverse("set_language"))
+        self.assertContains(response, 'aria-label="Language"')
+        self.assertNotContains(response, "Language*")
+        self.assertContains(response, 'data-install-app disabled hidden')
 
     def test_newsletter_subscription_is_validated_and_idempotent(self):
         invalid = self.client.post(
@@ -1109,13 +1309,16 @@ class CommunityCoreTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/javascript")
         self.assertTrue(response["Cache-Control"].startswith("max-age=0"))
-        self.assertContains(response, 'const CACHE_NAME = "tree-garden-v13"')
+        self.assertContains(response, 'const CACHE_NAME = "tree-garden-v17"')
         self.assertContains(response, '"/static/trees/bootstrap.min.css?v=2"')
-        self.assertContains(response, '"/static/trees/footer.css?v=7"')
-        self.assertContains(response, '"/static/trees/custom-overrides.css?v=8"')
-        self.assertContains(response, '"/static/trees/page-navigation.js?v=1"')
+        self.assertContains(response, '"/static/trees/footer.css?v=8"')
+        self.assertContains(response, '"/static/trees/custom-overrides.css?v=10"')
+        self.assertContains(response, '"/static/trees/page-navigation.js?v=2"')
         self.assertContains(response, '"/static/trees/image-upload.js?v=1"')
-        self.assertContains(response, '"/static/trees/navigation.css?v=1"')
+        self.assertContains(response, '"/static/trees/navigation.css?v=3"')
+        self.assertContains(response, '"/static/trees/motion.css?v=4"')
+        self.assertContains(response, '"/static/trees/appearance.css?v=2"')
+        self.assertContains(response, '"/static/trees/motion.js?v=2"')
 
     def test_offline_page_cache_opt_in_is_limited_to_anonymous_requests(self):
         anonymous = self.client.get(reverse("tree_list"))
@@ -1510,3 +1713,179 @@ class SEOAndShareMetadataTests(TestCase):
         settings_page = self.client.get(reverse("settings"))
         self.assertEqual(settings_page.status_code, 200)
         self.assertContains(settings_page, '<meta name="robots" content="noindex,nofollow">')
+
+
+@override_settings(
+    CANOPY_FEATURE_FLAGS={"marketplace": False, "grove": True, "leaderboard": True}
+)
+class PublicPreviewNavigationTests(TestCase):
+    def test_guest_previews_are_public_and_keep_the_requested_login_destination(self):
+        for route_name in ("discover", "daily_challenges", "leaderboard", "grove:workspace"):
+            with self.subTest(route_name=route_name):
+                response = self.client.get(reverse(route_name))
+                self.assertEqual(response.status_code, 200)
+                self.assertNotEqual(response.status_code, 302)
+
+        leaderboard = self.client.get(reverse("leaderboard"))
+        self.assertContains(leaderboard, "Log in to join")
+        self.assertContains(leaderboard, "next=/leaderboard/")
+        self.assertTrue(leaderboard.context["seo"]["indexable"])
+
+        discover = self.client.get(reverse("discover"))
+        self.assertContains(discover, "next=/discover/")
+
+        challenges = self.client.get(reverse("daily_challenges"))
+        self.assertContains(challenges, "next=/challenges/")
+
+        grove = self.client.get(reverse("grove:workspace"))
+        self.assertContains(grove, "Illustrative screen")
+        self.assertContains(grove, "next=/grove/")
+        self.assertTrue(grove.context["seo"]["indexable"])
+
+    def test_guest_and_member_bottom_navigation_have_their_own_actions(self):
+        guest_response = self.client.get(reverse("home"))
+        guest_html = guest_response.content.decode()
+        guest_nav = guest_html.split('canopy-bottom-nav--logged-out', 1)[1].split("</nav>", 1)[0]
+        for label in ("Explore", "Discover", "Challenges", "Log in"):
+            self.assertIn(label, guest_nav)
+        for label in ("Alerts", "Profile", "Create"):
+            self.assertNotIn(label, guest_nav)
+        self.assertNotIn("canopy-post-backdrop", guest_html)
+        self.assertNotIn(reverse("grove_market:listings"), guest_html)
+
+        member = User.objects.create_user(username="nav-member", password="test-password")
+        self.client.force_login(member)
+        member_response = self.client.get(reverse("tree_list"))
+        member_html = member_response.content.decode()
+        member_nav = member_html.split('<nav class="canopy-bottom-nav"', 1)[1].split("</nav>", 1)[0]
+        for label in ("Home", "Discover", "Create", "Alerts", "Profile"):
+            self.assertIn(label, member_nav)
+        self.assertIn('data-post-open', member_html)
+        self.assertContains(member_response, reverse("log_care"))
+        self.assertNotIn("Community</a>", member_nav)
+
+    def test_preview_navigation_and_language_control_render_in_bangla(self):
+        response = self.client.get(reverse("discover"), {"lang": "bn"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "অন্বেষণ")
+        self.assertContains(response, "চ্যালেঞ্জ")
+        self.assertContains(response, 'aria-label="ভাষা"')
+        self.assertContains(response, "একসঙ্গে বেড়ে ওঠে সুন্দর ভবিষ্যৎ।")
+
+    def test_command_suggestions_cover_public_records_and_guest_actions(self):
+        gardener = User.objects.create_user(
+            username="mango-grower",
+            first_name="Mango",
+            password="test-password",
+        )
+        Tree.objects.create(
+            user=gardener,
+            name="Schoolyard Mango",
+            species="Mango",
+            date_planted=date(2025, 6, 1),
+            publication_status="published",
+            moderation_status="visible",
+        )
+
+        response = self.client.get(
+            reverse("command_suggestions"),
+            {"q": "Mango"},
+        )
+        self.assertEqual(response.status_code, 200)
+        groups = {group["label"]: group["items"] for group in response.json()["groups"]}
+        self.assertEqual(groups["Trees"][0]["title"], "Schoolyard Mango")
+        self.assertEqual(groups["People"][0]["title"], "Mango")
+        self.assertEqual(groups["Species"][0]["title"], "Mango")
+
+        actions = self.client.get(reverse("command_suggestions")).json()["groups"]
+        action_items = {
+            item["title"]: item
+            for group in actions
+            for item in group["items"]
+        }
+        self.assertEqual(
+            parse_qs(urlsplit(action_items["Log watering"]["url"]).query)["next"],
+            [reverse("log_care")],
+        )
+        self.assertEqual(
+            parse_qs(urlsplit(action_items["Add a tree"]["url"]).query)["next"],
+            [reverse("add_tree")],
+        )
+        self.assertEqual(action_items["Switch theme"]["action"], "theme")
+
+    @override_settings(
+        CANOPY_FEATURE_FLAGS={
+            "marketplace": False,
+            "grove": False,
+            "leaderboard": False,
+        }
+    )
+    def test_feature_flags_hide_navigation_and_return_404_for_direct_routes(self):
+        for route_name in ("leaderboard", "grove:workspace", "grove_market:listings"):
+            with self.subTest(route_name=route_name):
+                response = self.client.get(reverse(route_name))
+                self.assertEqual(response.status_code, 404)
+
+        home = self.client.get(reverse("home"))
+        self.assertNotContains(home, reverse("leaderboard"))
+        self.assertNotContains(home, reverse("grove:workspace"))
+        self.assertNotContains(home, reverse("grove_market:listings"))
+
+    @override_settings(
+        CANOPY_FEATURE_FLAGS={
+            "marketplace": True,
+            "grove": True,
+            "leaderboard": True,
+        }
+    )
+    def test_feature_flags_can_enable_marketplace_and_include_public_pages_in_sitemap(self):
+        home = self.client.get(reverse("home"))
+        self.assertContains(home, reverse("grove_market:listings"))
+
+        sitemap = self.client.get(reverse("sitemap"))
+        self.assertContains(sitemap, "/market/?lang=en")
+        self.assertContains(sitemap, "/leaderboard/?lang=en")
+        self.assertContains(sitemap, "/grove/?lang=en")
+
+    def test_login_returns_to_preview_after_authentication(self):
+        gardener = User.objects.create_user(
+            username="returning-grower",
+            email="returning@example.com",
+            password="test-password",
+        )
+        response = self.client.post(
+            reverse("login"),
+            {
+                "email": gardener.email,
+                "password": "test-password",
+                "next": reverse("daily_challenges"),
+            },
+        )
+        self.assertRedirects(response, reverse("daily_challenges"))
+
+    def test_log_care_selector_requires_login_and_lists_only_the_current_users_trees(self):
+        response = self.client.get(reverse("log_care"))
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={reverse('log_care')}",
+        )
+
+        owner = User.objects.create_user(username="care-owner", password="test-password")
+        other = User.objects.create_user(username="care-other", password="test-password")
+        owned_tree = Tree.objects.create(
+            user=owner,
+            name="My mango",
+            date_planted=date(2025, 6, 1),
+        )
+        Tree.objects.create(
+            user=other,
+            name="Someone else’s tree",
+            date_planted=date(2025, 6, 1),
+        )
+        self.client.force_login(owner)
+        response = self.client.get(reverse("log_care"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "My mango")
+        self.assertNotContains(response, "Someone else’s tree")
+        self.assertContains(response, reverse("add_health_log", args=[owned_tree.pk]))

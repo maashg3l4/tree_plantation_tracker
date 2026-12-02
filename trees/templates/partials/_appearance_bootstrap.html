@@ -1,0 +1,64 @@
+{{ canopy_appearance_bootstrap|json_script:"canopy-appearance-bootstrap" }}
+<script>
+(() => {
+    const root = document.documentElement;
+    const defaults = {mode: "system", accent: "forest", font_size: 100, dyslexia_font: false, density: "comfortable", reduce_motion: false};
+    const boot = JSON.parse(document.getElementById("canopy-appearance-bootstrap").textContent);
+    window.canopyAppearanceBootstrap = boot;
+    const validModes = ["light", "dark", "system", "amoled", "seasonal"];
+    const validAccents = ["forest", "moss", "mint", "monsoon-blue", "sunset-orange", "lotus-pink", "mango-yellow", "midnight-teal"];
+    const validDensities = ["comfortable", "compact"];
+    let stored = {};
+    let hasLocalPreferences = false;
+    try {
+        const localValue = localStorage.getItem("canopy:appearance");
+        hasLocalPreferences = localValue !== null;
+        stored = JSON.parse(localValue || "{}");
+        if (!stored || typeof stored !== "object" || Array.isArray(stored)) stored = {};
+        if (!stored.mode) stored.mode = localStorage.getItem("theme") || "system";
+        if (localStorage.getItem("reduce-motion") === "true") stored.reduce_motion = true;
+    } catch (error) {
+        stored = {};
+    }
+    const savedPreferences = boot.authenticated && boot.saved ? boot.preferences : stored;
+    window.canopyAppearanceLocalOverride = hasLocalPreferences;
+    const preferences = {
+        ...defaults,
+        mode: validModes.includes(savedPreferences.mode) ? savedPreferences.mode : defaults.mode,
+        accent: validAccents.includes(savedPreferences.accent) ? savedPreferences.accent : defaults.accent,
+        font_size: Number.isInteger(savedPreferences.font_size)
+            ? Math.max(90, Math.min(125, savedPreferences.font_size))
+            : defaults.font_size,
+        dyslexia_font: typeof savedPreferences.dyslexia_font === "boolean"
+            ? savedPreferences.dyslexia_font : defaults.dyslexia_font,
+        density: validDensities.includes(savedPreferences.density)
+            ? savedPreferences.density : defaults.density,
+        reduce_motion: typeof savedPreferences.reduce_motion === "boolean"
+            ? savedPreferences.reduce_motion : defaults.reduce_motion,
+    };
+    const month = new Date().getMonth();
+    const seasonal = [
+        ["sheet", "monsoon-blue"], ["sheet", "monsoon-blue"],
+        ["basanta", "lotus-pink"], ["basanta", "lotus-pink"],
+        ["grishma", "mango-yellow"], ["grishma", "mango-yellow"],
+        ["barsha", "forest"], ["barsha", "forest"],
+        ["sharat", "mango-yellow"], ["sharat", "mango-yellow"],
+        ["hemanta", "sunset-orange"], ["hemanta", "sunset-orange"],
+    ][month];
+    const darkMode = preferences.mode === "dark" || preferences.mode === "amoled" ||
+        ((preferences.mode === "system" || preferences.mode === "seasonal") &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches);
+    root.dataset.themeMode = preferences.mode;
+    root.dataset.colorScheme = darkMode ? "dark" : "light";
+    root.dataset.accent = preferences.mode === "seasonal" ? seasonal[1] : preferences.accent;
+    root.dataset.season = preferences.mode === "seasonal" ? seasonal[0] : "";
+    root.dataset.dyslexiaFont = String(preferences.dyslexia_font);
+    root.dataset.density = preferences.density;
+    root.dataset.reduceMotion = String(preferences.reduce_motion);
+    root.classList.toggle("dark", darkMode);
+    root.classList.toggle("amoled", preferences.mode === "amoled");
+    root.classList.toggle("compact-feed", preferences.density === "compact");
+    root.style.setProperty("--user-font-scale", `${preferences.font_size}%`);
+    window.canopyAppearanceState = preferences;
+})();
+</script>

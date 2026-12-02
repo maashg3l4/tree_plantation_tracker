@@ -62,11 +62,12 @@ class TreeForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = Tree
         fields = [
-            'name', 'species', 'caption', 'country', 'division', 'district', 'other_location',
+            'name', 'species', 'color_tag', 'caption', 'country', 'division', 'district', 'other_location',
             'location', 'latitude', 'longitude', 'date_planted', 'image',
         ]
         widgets = {
             'date_planted': forms.DateInput(attrs={'type': 'date'}),
+            'color_tag': forms.Select(attrs={'class': 'form-select'}),
         }
 
     def clean_extra_images(self):
@@ -121,4 +122,13 @@ class TaskForm(StyledFormMixin, forms.ModelForm):
         fields = ['task_type', 'scheduled_date', 'completed']
         widgets = {
             'scheduled_date': forms.DateInput(attrs={'type': 'date'})
+        }
+
+
+class TreeColorTagForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = Tree
+        fields = ["color_tag"]
+        widgets = {
+            "color_tag": forms.Select(attrs={"class": "form-select"}),
         }
