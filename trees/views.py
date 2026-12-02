@@ -1,15 +1,19 @@
 import json
 import hashlib
 import hmac
+import logging
 import re
 import uuid
 from datetime import timedelta
+from urllib.parse import urlsplit
 
+from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
 from django.contrib.auth import get_user_model, login, logout, update_session_auth_hash
 from django.core.paginator import Paginator
+from django.contrib.auth.views import redirect_to_login
 from django.shortcuts import render, get_object_or_404, redirect
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.db import DatabaseError
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm as DjangoPasswordChangeForm
@@ -24,6 +28,8 @@ from django.db.models import Case, Count, F, IntegerField, Prefetch, Q, Sum, Val
 from django.db.models.functions import Coalesce
 from django.db.models.functions import Lower, TruncMonth
 from django.utils import timezone
+from django.utils.translation import gettext
+from django.templatetags.static import static
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
@@ -51,12 +57,17 @@ from .models import (
 
 
 from .forms import TreeForm, HealthLogForm, TaskForm
+from .location_data import DISTRICTS, DIVISIONS
 from .forms_auth import EmailLoginForm, OnboardingForm, SignupForm
 from .forms_profile import ProfileForm, UserForm, PasswordChangeForm
 from .impact import refresh_user_impact_score
+from .seo import build_seo
 from .ai_services import AIServiceError, analyze_tree_health, identify_species, image_digest
 from .gamification import record_activity, update_achievement_progress
 from ops.forms import ReportForm
+
+
+logger = logging.getLogger(__name__)
 
 
 @require_POST
@@ -139,10 +150,26 @@ def landing(request):
     from grove.models import Organization, TreeBatch
 
     tree_totals = TreeBatch.objects.filter(plot__org__is_public=True).aggregate(total=Sum("quantity"))
+    seo = build_seo(
+        request,
+        title="Grow impact together | Canopy",
+        description=(
+            "Plant trees, track their growth, share your garden’s progress, and join "
+            "Canopy growers building a greener future together across Bangladesh."
+        ),
+        structured_data={
+            "@context": "https://schema.org",
+            "@type": "Organization",
+            "name": "Canopy",
+            "url": f"{settings.CANOPY_SITE_URL.rstrip('/')}{request.path}?lang={getattr(request, 'LANGUAGE_CODE', 'en')[:2]}",
+            "logo": f"{settings.CANOPY_SITE_URL.rstrip('/')}{static('trees/icons/icon-512.png')}",
+        },
+    )
     return render(
         request,
         "trees/landing.html",
         {
+            "seo": seo,
             "community_tree_count": Tree.objects.filter(
                 publication_status="published", moderation_status="visible"
             ).count(),
@@ -328,6 +355,12 @@ def user_profile(request, username):
         "posts": posts,
         "tab": tab if tab in {"posts", "garden", "about"} else "posts",
         "is_following": is_following,
+        "viewer_following_count": (
+            request.user.following_relationships.count()
+            if request.user.is_authenticated
+            else 0
+        ),
+        "follow_return_path": f"{request.get_full_path()}#follow-button",
         "post_count": post_count,
         "follower_count": profile_user.follower_relationships.count(),
         "following_count": profile_user.following_relationships.count(),
@@ -338,19 +371,71 @@ def user_profile(request, username):
             user=profile_user, unlocked_at__isnull=False
         ).select_related("achievement")[:6],
     }
+    display_name = profile_user.get_full_name() or profile_user.username
+    profile_image_version = hashlib.sha256(
+        f"{profile.cover_image.name}:{profile.profile_picture.name}".encode()
+    ).hexdigest()[:12]
+    context["seo"] = build_seo(
+        request,
+        title="%(name)s’s garden profile | Canopy",
+        title_args={"name": display_name},
+        description=(
+            "Explore this grower’s public garden profile on Canopy, including shared "
+            "tree stories, planting history, and community contributions from Bangladesh."
+        ),
+        image=(
+            f"{reverse('profile_share_image', args=[profile_user.username])}"
+            f"?v={profile_image_version}"
+        ),
+        image_alt=gettext("Garden profile for %(name)s") % {"name": display_name},
+    )
     response = render(request, "profile/public.html", context)
     if not request.user.is_authenticated:
         response["X-Public-Offline-Cacheable"] = "true"
     return response
 
 
-@login_required
 @require_POST
 def toggle_follow(request, username):
     target = get_object_or_404(get_user_model(), username__iexact=username)
+    if not request.user.is_authenticated:
+        return JsonResponse(
+            {
+                "success": False,
+                "error": gettext("Log in to follow this grower."),
+                "login_required": True,
+            },
+            status=401,
+        )
     if target.pk == request.user.pk:
-        return JsonResponse({"success": False, "error": "You cannot follow yourself."}, status=400)
-    follow, created = UserFollow.objects.get_or_create(follower=request.user, following=target)
+        return JsonResponse(
+            {"success": False, "error": gettext("You cannot follow yourself.")},
+            status=400,
+        )
+
+    desired_state = request.POST.get("following")
+    if desired_state not in (None, "true", "false"):
+        return JsonResponse(
+            {"success": False, "error": gettext("Invalid follow state.")}, status=400
+        )
+    if desired_state is None:
+        currently_following = UserFollow.objects.filter(
+            follower=request.user, following=target
+        ).exists()
+        desired_following = not currently_following
+    else:
+        desired_following = desired_state == "true"
+
+    created = False
+    if desired_following:
+        _, created = UserFollow.objects.get_or_create(
+            follower=request.user, following=target
+        )
+    else:
+        UserFollow.objects.filter(
+            follower=request.user, following=target
+        ).delete()
+
     if created:
         Notification.objects.create(
             user=target,
@@ -360,13 +445,12 @@ def toggle_follow(request, username):
             message=f"{request.user.username} started following you.",
         )
         update_achievement_progress(target)
-    else:
-        follow.delete()
     return JsonResponse(
         {
             "success": True,
-            "following": created,
+            "following": desired_following,
             "follower_count": target.follower_relationships.count(),
+            "following_count": request.user.following_relationships.count(),
         }
     )
 
@@ -391,7 +475,11 @@ def notification_center(request):
     return render(
         request,
         "notifications/center.html",
-        {"notifications": notifications[:100], "unread_count": unread_count},
+        {
+            "notifications": notifications[:100],
+            "unread_count": unread_count,
+            "active_section": "notifications",
+        },
     )
 
 
@@ -434,6 +522,7 @@ def discover(request):
         .values_list("species", flat=True)
         .distinct()
         .order_by("species")
+        [:100]
     )
     location_options = (
         Tree.objects.filter(publication_status="published", moderation_status="visible")
@@ -441,6 +530,7 @@ def discover(request):
         .values_list("district", flat=True)
         .distinct()
         .order_by("district")
+        [:100]
     )
     return render(
         request,
@@ -452,6 +542,14 @@ def discover(request):
             "location_options": location_options,
             "selected_species": species,
             "selected_location": location,
+            "seo": build_seo(
+                request,
+                title="Discover gardeners | Canopy",
+                description=(
+                    "Meet gardeners, discover local planting stories, and find people, "
+                    "ideas, and inspiration to grow a greener community across Bangladesh."
+                ),
+            ),
         },
     )
 
@@ -508,7 +606,20 @@ def search(request):
     return render(
         request,
         "trees/search.html",
-        {"query": query, "people": users, "trees": trees},
+        {
+            "query": query,
+            "people": users,
+            "trees": trees,
+            "seo": build_seo(
+                request,
+                title="Search Canopy | Canopy",
+                description=(
+                    "Search public tree stories and gardener profiles on Canopy to find "
+                    "species, planting ideas, and inspiration from growers across Bangladesh."
+                ),
+                indexable=False,
+            ),
+        },
     )
 
 
@@ -559,7 +670,22 @@ def leaderboard(request):
         .annotate(combined_score=F("impact_points") + F("achievement_points"))
         .order_by("-combined_score", "username")[:50]
     )
-    return render(request, "trees/leaderboard.html", {"leaders": leaders})
+    return render(
+        request,
+        "trees/leaderboard.html",
+        {
+            "leaders": leaders,
+            "seo": build_seo(
+                request,
+                title="Canopy grower leaderboard | Canopy",
+                description=(
+                    "See how Canopy growers are building a greener future through "
+                    "tree planting, community support, and consistent care in Bangladesh."
+                ),
+                indexable=False,
+            ),
+        },
+    )
 
 
 @login_required
@@ -632,9 +758,11 @@ def daily_challenges(request):
         if request.user.is_authenticated
         else False
     )
-    recent = DailyChallenge.objects.filter(challenge_type="daily").prefetch_related(
-        "participants"
-    ).order_by("-date")[:7]
+    recent = (
+        DailyChallenge.objects.filter(challenge_type="daily")
+        .annotate(participant_count=Count("participants", distinct=True))
+        .order_by("-date")[:7]
+    )
     return render(
         request,
         "trees/challenges.html",
@@ -644,6 +772,14 @@ def daily_challenges(request):
             "weekly_challenge": weekly_challenge,
             "weekly_completed": weekly_completed,
             "recent_challenges": recent,
+            "seo": build_seo(
+                request,
+                title="Daily tree-care challenges | Canopy",
+                description=(
+                    "Take part in a daily tree-care challenge, build a lasting planting "
+                    "habit, and share your progress with the Canopy community across Bangladesh."
+                ),
+            ),
         },
     )
 
@@ -679,17 +815,27 @@ def tree_list(request):
     ).select_related(
         'user', 'user__profile'
     ).prefetch_related(
-        Prefetch('reactions', queryset=Reaction.objects.select_related('user').order_by('-created_at')),
+        'hashtags',
+        Prefetch(
+            'reactions',
+            queryset=Reaction.objects.select_related('user').order_by('-created_at', '-pk')[:5],
+            to_attr='latest_reactions',
+        ),
         Prefetch(
             'comments',
             queryset=Comment.objects.filter(moderation_status="visible")
-            .select_related('user').order_by('created_at'),
+            .select_related('user').order_by('-created_at', '-pk')[:3],
+            to_attr='feed_comments',
         ),
         Prefetch('media'),
-        Prefetch('health_logs', queryset=HealthLog.objects.order_by('-date', '-pk')),
+        Prefetch(
+            'health_logs',
+            queryset=HealthLog.objects.order_by('-date', '-pk')[:1],
+            to_attr='latest_health_logs',
+        ),
         Prefetch(
             'health_analyses',
-            queryset=TreeHealthAnalysis.objects.order_by('-created_at'),
+            queryset=TreeHealthAnalysis.objects.order_by('-created_at', '-pk')[:1],
             to_attr='prefetched_health_analyses',
         ),
     ).annotate(
@@ -703,26 +849,48 @@ def tree_list(request):
     ).order_by('-inspiration_boost', '-updated_at', '-pk')
     page_obj = Paginator(trees, 12).get_page(request.GET.get("page"))
     trees = page_obj.object_list
+    tree_ids = [tree.pk for tree in trees]
+    reaction_counts = {}
+    for item in Reaction.objects.filter(tree_id__in=tree_ids).values(
+        'tree_id', 'reaction'
+    ).annotate(count=Count('pk')):
+        reaction_counts[(item['tree_id'], item['reaction'])] = item['count']
+    user_reactions = {}
+    if request.user.is_authenticated:
+        user_reactions = {
+            (item['tree_id'], item['reaction']): item['intensity']
+            for item in Reaction.objects.filter(
+                tree_id__in=tree_ids, user=request.user
+            ).values('tree_id', 'reaction', 'intensity')
+        }
+    comment_counts = {
+        item['tree_id']: item['count']
+        for item in Comment.objects.filter(
+            tree_id__in=tree_ids, moderation_status="visible"
+        ).values('tree_id').annotate(count=Count('pk'))
+    }
     for tree in trees:
         profile = getattr(tree.user, 'profile', None)
         tree.profile_picture = profile.profile_picture if profile else None
-        tree.reaction_counts = {reaction_type: 0 for reaction_type, _ in Reaction.REACTION_TYPES}
+        tree.reaction_counts = {
+            reaction_type: reaction_counts.get((tree.pk, reaction_type), 0)
+            for reaction_type, _ in Reaction.REACTION_TYPES
+        }
         tree.user_reaction_state = {}
-        for reaction in tree.reactions.all():
-            tree.reaction_counts[reaction.reaction] += 1
-            if request.user.is_authenticated and reaction.user_id == request.user.id:
-                tree.user_reaction_state[reaction.reaction] = reaction.intensity
+        for (tree_id, reaction_type), intensity in user_reactions.items():
+            if tree_id == tree.pk:
+                tree.user_reaction_state[reaction_type] = intensity
+        tree.comment_count = comment_counts.get(tree.pk, 0)
         tree.reaction_state = ','.join(
             f'{reaction_type}:{intensity}'
             for reaction_type, intensity in tree.user_reaction_state.items()
         )
-        tree.latest_reactions = list(tree.reactions.all())[:5]
         tree.latest_health_analysis = next(iter(tree.prefetched_health_analyses), None)
         tree.health_issues_json = json.dumps(tree.latest_health_analysis.issues) if tree.latest_health_analysis else '[]'
         tree.health_recommendations_json = json.dumps(
             tree.latest_health_analysis.recommendations
         ) if tree.latest_health_analysis else '[]'
-        latest_health = next(iter(tree.health_logs.all()), None)
+        latest_health = next(iter(tree.latest_health_logs), None)
         tree.has_health_data = bool(latest_health)
         if tree.is_dead or (latest_health and latest_health.is_dead):
             tree.feed_status = 'struggling'
@@ -743,6 +911,14 @@ def tree_list(request):
         'page_obj': page_obj,
         'is_paginated': page_obj.has_other_pages(),
         'impact_reaction_types': Reaction.REACTION_TYPES,
+        'seo': build_seo(
+            request,
+            title="Community tree stories | Canopy",
+            description=(
+                "Explore real tree-planting stories from growers across Bangladesh, "
+                "celebrate progress, and share practical inspiration for a greener community."
+            ),
+        ),
     })
     if not request.user.is_authenticated:
         response["X-Public-Offline-Cacheable"] = "true"
@@ -811,7 +987,14 @@ def add_tree(request):
             tree.user = request.user
             image = form.cleaned_data.get('image')
             predictions = request.session.get('species_identifications', {})
-            prediction = predictions.pop(image_digest(image), None) if image else None
+            original_image = request.FILES.get("image")
+            prediction = None
+            if (
+                original_image
+                and original_image.size <= 10 * 1024 * 1024
+                and original_image.content_type in {"image/jpeg", "image/png", "image/webp"}
+            ):
+                prediction = predictions.pop(image_digest(original_image), None)
             if prediction:
                 guess = prediction['predictions'][0]
                 tree.ai_species_guess = guess['name'][:120]
@@ -858,9 +1041,12 @@ def add_tree(request):
             )
     else:
         form = TreeForm()
-    return render(request, 'trees/add_tree.html', {'form': form})
+    return render(
+        request,
+        'trees/add_tree.html',
+        {'form': form, 'divisions': DIVISIONS, 'districts': DISTRICTS},
+    )
 
-@login_required
 def tree_detail(request, pk):
     visible_trees = Tree.objects.filter(
         Q(publication_status="published", moderation_status="visible")
@@ -871,13 +1057,18 @@ def tree_detail(request, pk):
             | Q(user=request.user, moderation_status__in=["visible", "hidden"])
         )
     tree = get_object_or_404(visible_trees, pk=pk)
-    health_logs = tree.health_logs.all().order_by('-date')
-    tasks = tree.tasks.all().order_by('scheduled_date')
+    if request.user.is_authenticated:
+        health_logs = tree.health_logs.all().order_by('-date')
+        tasks = tree.tasks.all().order_by('scheduled_date')
+        tree.latest_health_analysis = tree.health_analyses.first()
+    else:
+        health_logs = tree.health_logs.none()
+        tasks = tree.tasks.none()
+        tree.latest_health_analysis = None
     comments = tree.comments.filter(
         moderation_status="visible"
     ).select_related('user').order_by('created_at')
     reactions = tree.reactions.select_related('user').order_by('-created_at')
-    tree.latest_health_analysis = tree.health_analyses.first()
     tree.health_issues_json = json.dumps(tree.latest_health_analysis.issues) if tree.latest_health_analysis else '[]'
     tree.health_recommendations_json = json.dumps(
         tree.latest_health_analysis.recommendations
@@ -913,12 +1104,19 @@ def tree_detail(request, pk):
     task_form = TaskForm()
     # Handle comments
     if request.method == 'POST' and request.POST.get('form_type') == 'comment':
-        text = request.POST.get('comment_text')
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path(), login_url=reverse("login"))
+        text = request.POST.get('comment_text', '').strip()
         if text:
             Comment.objects.create(tree=tree, user=request.user, text=text)
             return redirect('tree_detail', pk=tree.pk)
     if request.method == 'POST':
         if request.POST.get('form_type') == 'health':
+            if tree.user_id != request.user.id:
+                return JsonResponse(
+                    {'success': False, 'error': 'Only the tree owner can update its health.'},
+                    status=403,
+                )
             health_form = HealthLogForm(request.POST)
             if health_form.is_valid():
                 log = health_form.save(commit=False)
@@ -930,6 +1128,11 @@ def tree_detail(request, pk):
                 log.save()
                 return redirect('tree_detail', pk=tree.pk)
         elif request.POST.get('form_type') == 'task':
+            if tree.user_id != request.user.id:
+                return JsonResponse(
+                    {'success': False, 'error': 'Only the tree owner can manage its tasks.'},
+                    status=403,
+                )
             task_form = TaskForm(request.POST)
             if task_form.is_valid():
                 task = task_form.save(commit=False)
@@ -937,7 +1140,17 @@ def tree_detail(request, pk):
                 task.save()
                 return redirect('tree_detail', pk=tree.pk)
         elif request.POST.get('form_type') == 'mark_dead':
-            reason = request.POST.get('death_reason')
+            if tree.user_id != request.user.id:
+                return JsonResponse(
+                    {'success': False, 'error': 'Only the tree owner can update its status.'},
+                    status=403,
+                )
+            reason = request.POST.get('death_reason', '').strip()
+            if not reason:
+                return JsonResponse(
+                    {'success': False, 'error': 'Add a reason before marking this tree as dead.'},
+                    status=400,
+                )
             tree.is_dead = True
             tree.death_reason = reason
             tree.save()
@@ -951,6 +1164,38 @@ def tree_detail(request, pk):
                 death_reason=reason
             )
             return redirect('tree_detail', pk=tree.pk)
+    display_name = tree.user.get_full_name() or tree.user.username
+    tree_image_url = (
+        f"{reverse('tree_share_image', args=[tree.pk])}"
+        f"?v={int(tree.updated_at.timestamp())}"
+    )
+    canonical_url = f"{settings.CANOPY_SITE_URL.rstrip('/')}{request.path}?lang={getattr(request, 'LANGUAGE_CODE', 'en')[:2]}"
+    seo = build_seo(
+        request,
+        title="%(name)s tree story | Canopy",
+        title_args={"name": tree.name},
+        description=(
+            "Explore a community tree story on Canopy, with its planting date, "
+            "species, care history, and progress shared by a grower in Bangladesh."
+        ),
+        image=tree_image_url,
+        image_alt=gettext("Tree story: %(name)s") % {"name": tree.name},
+        card_type="article",
+        structured_data={
+            "@context": "https://schema.org",
+            "@type": "Article",
+            "headline": tree.name,
+            "author": {"@type": "Person", "name": display_name},
+            "datePublished": (
+                tree.published_at.isoformat()
+                if tree.published_at
+                else tree.date_planted.isoformat()
+            ),
+            "dateModified": tree.updated_at.isoformat(),
+            "image": f"{settings.CANOPY_SITE_URL.rstrip('/')}{tree_image_url}",
+            "mainEntityOfPage": canonical_url,
+        },
+    )
     return render(request, 'trees/tree_detail.html', {
         'tree': tree,
         'health_logs': health_logs,
@@ -961,40 +1206,120 @@ def tree_detail(request, pk):
         'reactions': reactions,
         'impact_reaction_types': Reaction.REACTION_TYPES,
         'report_form': ReportForm(),
+        'seo': seo,
     })
 
 @login_required
+@require_POST
 def mark_task_completed(request, task_id):
-    if request.method == 'POST':
-        from .models import Task
-        task = Task.objects.get(id=task_id)
-        task.completed = True
-        task.save()
-        return JsonResponse({'success': True})
-    return JsonResponse({'success': False}, status=400)
+    from .models import Task
 
-def profile_view(request):
+    task = get_object_or_404(Task, pk=task_id, tree__user=request.user)
+    task.completed = True
+    task.save(update_fields=['completed'])
+    return JsonResponse({'success': True, 'completed': True})
+
+def profile_view(request, section="profile"):
     if not request.user.is_authenticated:
         return redirect('login')
+    if section not in {
+        "profile", "account", "privacy", "security", "appearance", "impact", "actions"
+    }:
+        raise Http404
     profile, created = Profile.objects.get_or_create(user=request.user)
-    impact_score, _ = UserImpactScore.objects.get_or_create(user=request.user)
     user_form = UserForm(instance=request.user, profile=profile)
     profile_form = ProfileForm(instance=profile)
+    if section == "profile":
+        profile_form.fields.pop("language")
+    language_form = ProfileForm(instance=profile)
+    language_form.fields = {"language": language_form.fields["language"]}
     password_form = PasswordChangeForm()
     message = None
     if request.method == 'POST':
-        if 'update_profile' in request.POST:
+        if section == "profile":
+            profile_form = ProfileForm(request.POST, request.FILES, instance=profile)
+            profile_form.fields.pop("language")
+            if profile_form.is_valid():
+                pending_uploads = [
+                    (field_name, profile_form.cleaned_data[field_name])
+                    for field_name in ("profile_picture", "cover_image")
+                    if profile_form.cleaned_data.get(field_name)
+                ]
+                profile_fields = ("bio", "location", "website", "account_type")
+                for field_name in profile_fields:
+                    setattr(profile, field_name, profile_form.cleaned_data[field_name])
+                profile.save(update_fields=profile_fields)
+
+                failed_uploads = []
+                for field_name, upload in pending_uploads:
+                    try:
+                        getattr(profile, field_name).save(
+                            upload.name, upload, save=False
+                        )
+                        profile.save(update_fields=[field_name])
+                    except (BotoCoreError, ClientError) as error:
+                        failed_uploads.append(field_name)
+                        error_response = (
+                            error.response if isinstance(error, ClientError) else {}
+                        )
+                        error_code = error_response.get("Error", {}).get(
+                            "Code", type(error).__name__
+                        )
+                        error_message = error_response.get("Error", {}).get(
+                            "Message", "No provider message"
+                        )
+                        response_metadata = error_response.get(
+                            "ResponseMetadata", {}
+                        )
+                        status_code = response_metadata.get(
+                            "HTTPStatusCode", "unknown"
+                        )
+                        request_id = response_metadata.get("RequestId", "unknown")
+                        storage_options = settings.STORAGES["default"].get(
+                            "OPTIONS", {}
+                        )
+                        storage_endpoint = urlsplit(
+                            storage_options.get("endpoint_url", "")
+                        )
+                        logger.error(
+                            "Profile media storage failed "
+                            "(provider_code=%s http_status=%s request_id=%s "
+                            "provider_message=%s endpoint_host=%s endpoint_path=%s "
+                            "region=%s bucket=%s operation=%s field=%s).",
+                            error_code,
+                            status_code,
+                            request_id,
+                            error_message or "empty",
+                            storage_endpoint.hostname or "unknown",
+                            storage_endpoint.path or "/",
+                            storage_options.get("region_name", "unknown"),
+                            storage_options.get("bucket_name", "unknown"),
+                            getattr(error, "operation_name", "unknown"),
+                            field_name,
+                        )
+
+                if failed_uploads:
+                    profile.refresh_from_db()
+                    profile_form.add_error(
+                        None,
+                        "Your profile details were saved, but Supabase rejected the "
+                        "image upload. Please try again later.",
+                    )
+                else:
+                    message = 'Profile updated successfully.'
+        elif section == "account":
             previous_username = request.user.username
             user_form = UserForm(request.POST, instance=request.user, profile=profile)
-            profile_form = ProfileForm(request.POST, request.FILES, instance=profile)
-            if user_form.is_valid() and profile_form.is_valid():
+            language_form = ProfileForm(request.POST, instance=profile)
+            language_form.fields = {"language": language_form.fields["language"]}
+            if user_form.is_valid() and language_form.is_valid():
                 user_form.save()
-                profile_form.save()
+                language_form.save()
                 if request.user.username != previous_username:
                     profile.username_changed_at = timezone.now()
                     profile.save(update_fields=['username_changed_at'])
-                message = 'Profile updated successfully.'
-        elif 'change_password' in request.POST:
+                message = 'Account details updated successfully.'
+        elif section == "security":
             password_form = PasswordChangeForm(request.POST)
             if password_form.is_valid():
                 old = password_form.cleaned_data['old_password']
@@ -1009,15 +1334,28 @@ def profile_view(request):
                     request.user.save()
                     update_session_auth_hash(request, request.user)
                     message = 'Password changed successfully.'
+    impact_score = None
+    pledges = []
+    notifications = []
+    if section == "impact":
+        impact_score, _ = UserImpactScore.objects.get_or_create(user=request.user)
+        pledges = Pledge.objects.filter(user=request.user).select_related(
+            'source_post'
+        ).order_by('-created_at')
+        notifications = Notification.objects.filter(user=request.user).select_related(
+            'actor', 'tree'
+        ).order_by('-created_at')[:10]
     return render(request, 'registration/profile.html', {
+        'active_section': section,
         'user_form': user_form,
         'profile_form': profile_form,
+        'language_form': language_form,
         'password_form': password_form,
         'profile': profile,
         'message': message,
         'impact_score': impact_score,
-        'pledges': Pledge.objects.filter(user=request.user).select_related('source_post').order_by('-created_at'),
-        'notifications': Notification.objects.filter(user=request.user).select_related('actor', 'tree').order_by('-created_at')[:10],
+        'pledges': pledges,
+        'notifications': notifications,
     })
 
 

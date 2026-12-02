@@ -3,22 +3,33 @@ import json
 import tempfile
 from datetime import date, timedelta
 from io import BytesIO
+from pathlib import Path
+from urllib.parse import urlsplit
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
+from django import forms
+from django.conf import settings
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
+from botocore.exceptions import BotoCoreError, ClientError
 
 from .ai_services import AIServiceError, identify_species
 from .daily_jobs import publish_scheduled_posts
+from .forms import TreeForm
 from .gamification import record_activity, update_achievement_progress
 from .impact import refresh_user_impact_score
+from .form_styling import StyledFormMixin
+from .forms_profile import ProfileForm
+from .image_optimization import optimize_image_upload
 from .models import (
     Achievement,
     ChallengeParticipation,
+    Comment,
     DailyChallenge,
     HelpOffer,
     Notification,
@@ -35,6 +46,75 @@ from .models import (
     UserImpactScore,
     UserStreak,
 )
+from .storage import (
+    UniqueUploadS3Storage,
+    use_supabase_direct_storage_endpoint,
+)
+
+
+class StyledWidgetFixture(StyledFormMixin, forms.Form):
+    name = forms.CharField()
+    details = forms.CharField(widget=forms.Textarea)
+    category = forms.ChoiceField(choices=[('tree', 'Tree')])
+    enabled = forms.BooleanField(required=False)
+    photo = forms.FileField(required=False)
+    hidden = forms.CharField(widget=forms.HiddenInput)
+
+
+class ImageOptimizationTests(TestCase):
+    def make_upload(self, name="photo.png"):
+        buffer = BytesIO()
+        Image.new("RGB", (2400, 1200), "forestgreen").save(buffer, format="PNG")
+        return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
+
+    def assert_webp_bounded(self, upload, max_edge):
+        self.assertTrue(upload.name.endswith(".webp"))
+        with Image.open(upload) as optimized:
+            self.assertEqual(optimized.format, "WEBP")
+            self.assertLessEqual(max(optimized.size), max_edge)
+
+    def test_profile_and_tree_form_cleaners_optimize_uploaded_images(self):
+        profile_form = ProfileForm()
+        profile_form.cleaned_data = {"profile_picture": self.make_upload()}
+        self.assert_webp_bounded(profile_form.clean_profile_picture(), 512)
+
+        cover_form = ProfileForm()
+        cover_form.cleaned_data = {"cover_image": self.make_upload("cover.png")}
+        self.assert_webp_bounded(cover_form.clean_cover_image(), 1920)
+
+        tree_form = TreeForm()
+        tree_form.cleaned_data = {"image": self.make_upload("tree.png")}
+        self.assert_webp_bounded(tree_form.clean_image(), 1600)
+
+        extra_form = TreeForm()
+        extra_form.cleaned_data = {"extra_images": [self.make_upload("extra.png")]}
+        self.assert_webp_bounded(extra_form.clean_extra_images()[0], 1600)
+
+    def test_animated_uploads_keep_their_original_format(self):
+        frames = [Image.new("RGB", (16, 16), color) for color in ("red", "green")]
+        buffer = BytesIO()
+        frames[0].save(
+            buffer,
+            format="GIF",
+            save_all=True,
+            append_images=frames[1:],
+            duration=100,
+            loop=0,
+        )
+        upload = SimpleUploadedFile(
+            "animated.gif", buffer.getvalue(), content_type="image/gif"
+        )
+
+        result = optimize_image_upload(upload, max_edge=512)
+
+        self.assertEqual(result.name, "animated.gif")
+        with Image.open(result) as image:
+            self.assertTrue(image.is_animated)
+
+    def test_existing_file_values_are_not_reprocessed(self):
+        existing_file = ContentFile(b"stored image", name="existing.webp")
+
+        self.assertIs(optimize_image_upload(existing_file, max_edge=512), existing_file)
 
 
 class ProfileSettingsTests(TestCase):
@@ -54,11 +134,197 @@ class ProfileSettingsTests(TestCase):
             '/settings/language/',
             '/settings/privacy/',
             '/settings/security/',
+            '/settings/appearance/',
+            '/settings/impact/',
+            '/settings/actions/',
             '/settings/notifications/',
         ):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
+
+    def test_settings_sections_show_only_the_selected_working_controls(self):
+        profile = self.client.get('/settings/profile/')
+        self.assertContains(profile, 'data-image-preview="id_profile_picture"')
+        self.assertNotContains(profile, 'id="settings-security-title"')
+
+        account = self.client.get('/settings/account/')
+        self.assertContains(account, 'id="settings-account-title"')
+        self.assertContains(account, 'name="language"')
+
+        appearance = self.client.get('/settings/appearance/')
+        self.assertContains(appearance, 'data-theme-choice="system"')
+
+    def test_account_form_saves_only_account_and_language_fields(self):
+        response = self.client.post(
+            '/settings/account/',
+            {
+                'first_name': 'Updated',
+                'last_name': 'Grower',
+                'username': self.user.username,
+                'email': 'updated@example.com',
+                'language': 'bn',
+                'update_account': 'Save changes',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.first_name, 'Updated')
+        self.assertEqual(self.user.last_name, 'Grower')
+        self.assertEqual(self.user.email, 'updated@example.com')
+        self.assertEqual(self.user.profile.language, 'bn')
+        self.assertContains(response, 'Account details updated successfully.')
+        public_profile = self.client.get(reverse('user_profile', args=[self.user.username]))
+        self.assertContains(public_profile, 'Updated Grower')
+
+    def test_profile_form_saves_bio_and_public_profile_displays_it(self):
+        response = self.client.post(
+            '/settings/profile/',
+            {
+                'bio': 'Growing native trees with my family.',
+                'location': 'Dhaka',
+                'website': 'https://example.com',
+                'account_type': 'personal',
+                'update_profile': 'Save changes',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.bio, 'Growing native trees with my family.')
+        self.assertEqual(self.user.profile.location, 'Dhaka')
+        public_profile = self.client.get(reverse('user_profile', args=[self.user.username]))
+        self.assertContains(public_profile, 'Growing native trees with my family.')
+
+    def test_profile_form_saves_fields_and_images_without_submit_button_name(self):
+        image_buffer = BytesIO()
+        Image.new('RGB', (2, 2), color='green').save(image_buffer, format='PNG')
+        image_content = image_buffer.getvalue()
+
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                response = self.client.post(
+                    '/settings/profile/',
+                    {
+                        'bio': 'Growing a greener neighborhood.',
+                        'location': 'Dhaka',
+                        'website': 'https://example.com',
+                        'account_type': 'personal',
+                        'profile_picture': SimpleUploadedFile(
+                            'profile.png', image_content, content_type='image/png'
+                        ),
+                        'cover_image': SimpleUploadedFile(
+                            'cover.png', image_content, content_type='image/png'
+                        ),
+                    },
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'Profile updated successfully.')
+                self.user.profile.refresh_from_db()
+                self.assertEqual(
+                    self.user.profile.bio,
+                    'Growing a greener neighborhood.',
+                )
+                self.assertTrue(self.user.profile.profile_picture.name)
+                self.assertTrue(self.user.profile.cover_image.name)
+
+    def test_s3_upload_storage_generates_unique_names_without_head_checks(self):
+        storage = UniqueUploadS3Storage(
+            bucket_name='test-bucket',
+            file_overwrite=True,
+            default_acl=None,
+        )
+
+        first_name = storage.get_available_name('profile_pics/avatar.png')
+        second_name = storage.get_available_name('profile_pics/avatar.png')
+        write_parameters = storage._get_write_parameters('profile_pics/avatar.png')
+
+        self.assertNotEqual(first_name, second_name)
+        self.assertRegex(first_name, r'^profile_pics/[0-9a-f]{32}\.png$')
+        self.assertRegex(second_name, r'^profile_pics/[0-9a-f]{32}\.png$')
+        self.assertNotIn('ACL', write_parameters)
+
+    def test_supabase_endpoint_uses_direct_storage_hostname(self):
+        self.assertEqual(
+            use_supabase_direct_storage_endpoint(
+                'https://project-ref.supabase.co/storage/v1/s3'
+            ),
+            'https://project-ref.storage.supabase.co/storage/v1/s3',
+        )
+        direct_endpoint = 'https://project-ref.storage.supabase.co/storage/v1/s3'
+        self.assertEqual(
+            use_supabase_direct_storage_endpoint(direct_endpoint),
+            direct_endpoint,
+        )
+
+    @override_settings(
+        STORAGES={
+            "default": {
+                "OPTIONS": {
+                    "endpoint_url": (
+                        "https://project-ref.storage.supabase.co/storage/v1/s3"
+                    ),
+                    "region_name": "ap-northeast-1",
+                    "bucket_name": "test-bucket",
+                }
+            },
+            "staticfiles": {
+                "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+            },
+        }
+    )
+    @patch(
+        'django.db.models.fields.files.FieldFile.save',
+        side_effect=ClientError(
+            {
+                "Error": {
+                    "Code": "540",
+                    "Message": "Storage rejected the upload.",
+                },
+                "ResponseMetadata": {
+                    "HTTPStatusCode": 540,
+                    "RequestId": "test-request-id",
+                },
+            },
+            "PutObject",
+        ),
+    )
+    def test_profile_storage_failure_renders_actionable_error_instead_of_500(self, _save):
+        image_buffer = BytesIO()
+        Image.new('RGB', (2, 2), color='green').save(image_buffer, format='PNG')
+        with self.assertLogs('trees.views', level='ERROR') as captured_logs:
+            response = self.client.post(
+                '/settings/profile/',
+                {
+                    'bio': 'This should not be reported as saved.',
+                    'location': 'Dhaka',
+                    'website': 'https://example.com',
+                    'account_type': 'personal',
+                    'profile_picture': SimpleUploadedFile(
+                        'profile.png',
+                        image_buffer.getvalue(),
+                        content_type='image/png',
+                    ),
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Supabase rejected the image upload")
+        self.assertIn('http_status=540', captured_logs.output[0])
+        self.assertIn('test-request-id', captured_logs.output[0])
+        self.assertIn('Storage rejected the upload.', captured_logs.output[0])
+        self.assertIn(
+            'endpoint_host=project-ref.storage.supabase.co',
+            captured_logs.output[0],
+        )
+        self.user.profile.refresh_from_db()
+        self.assertEqual(
+            self.user.profile.bio,
+            'This should not be reported as saved.',
+        )
 
     def test_settings_password_link_get_redirects_to_profile_settings(self):
         response = self.client.get('/settings/password/')
@@ -66,8 +332,18 @@ class ProfileSettingsTests(TestCase):
 
     def test_settings_forms_render_canopy_field_classes(self):
         response = self.client.get('/settings/')
-        self.assertContains(response, 'class="settings-field"')
-        self.assertContains(response, 'id="security-settings"')
+        self.assertContains(response, 'settings-field canopy-input')
+        self.assertContains(response, 'id="settings-profile-title"')
+
+    def test_styled_form_mixin_applies_consistent_widget_types(self):
+        form = StyledWidgetFixture()
+
+        self.assertIn('canopy-input', form.fields['name'].widget.attrs['class'])
+        self.assertIn('canopy-textarea', form.fields['details'].widget.attrs['class'])
+        self.assertIn('canopy-select', form.fields['category'].widget.attrs['class'])
+        self.assertIn('canopy-check', form.fields['enabled'].widget.attrs['class'])
+        self.assertIn('canopy-file', form.fields['photo'].widget.attrs['class'])
+        self.assertNotIn('class', form.fields['hidden'].widget.attrs)
 
     def test_tree_feed_is_paginated_with_stable_page_size(self):
         for number in range(13):
@@ -102,6 +378,163 @@ class ProfileSettingsTests(TestCase):
         response = self.client.get('/page-that-does-not-exist/')
         self.assertEqual(response.status_code, 404)
         self.assertContains(response, 'Looks like this page wandered off.', status_code=404)
+
+
+class TreeComposerTests(TestCase):
+    def setUp(self):
+        user = User.objects.create_user(username="tree-composer", password="test-password")
+        self.client.force_login(user)
+
+    def test_tree_composer_renders_responsive_sections_and_coordinate_inputs(self):
+        response = self.client.get(reverse("add_tree"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="tree-compose-card"')
+        self.assertContains(response, 'id="tree-location-title"')
+        self.assertContains(response, 'id="id_latitude"')
+        self.assertContains(response, 'id="id_longitude"')
+        self.assertContains(response, "tree-compose.js")
+        self.assertContains(response, "tree-divisions-data")
+        self.assertNotContains(response, "esri-leaflet-geocoder")
+
+    def test_tree_form_coordinates_are_visible_number_inputs(self):
+        from .forms import TreeForm
+
+        form = TreeForm()
+
+        self.assertEqual(form.fields["latitude"].widget.input_type, "number")
+        self.assertEqual(form.fields["longitude"].widget.input_type, "number")
+        self.assertEqual(form.fields["latitude"].widget.attrs["max"], "90")
+        self.assertEqual(form.fields["longitude"].widget.attrs["max"], "180")
+
+    def test_published_tree_submission_appears_in_community_and_detail(self):
+        response = self.client.post(
+            reverse("add_tree"),
+            {
+                "name": "First community sapling",
+                "species": "Mango",
+                "date_planted": "2025-01-01",
+                "caption": "A tree planted for shade.",
+            },
+        )
+
+        self.assertRedirects(response, reverse("tree_list"))
+        tree = Tree.objects.get(name="First community sapling")
+        self.assertEqual(tree.publication_status, "published")
+        community = self.client.get(reverse("tree_list"))
+        self.assertContains(community, "First community sapling")
+        detail = self.client.get(reverse("tree_detail", args=[tree.pk]))
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, "A tree planted for shade.")
+
+
+class TreeOwnerActionTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username="tree-owner-actions", password="test-password")
+        self.member = User.objects.create_user(username="tree-member-actions", password="test-password")
+        self.tree = Tree.objects.create(
+            user=self.owner,
+            name="Owner-managed tree",
+            date_planted=date(2025, 1, 1),
+        )
+        self.client.force_login(self.owner)
+
+    def test_tree_owner_can_add_health_log_and_task(self):
+        health_form = self.client.get(reverse("add_health_log", args=[self.tree.pk]))
+        task_form = self.client.get(reverse("add_task", args=[self.tree.pk]))
+        self.assertContains(
+            health_form,
+            f'href="{reverse("tree_detail", args=[self.tree.pk])}"',
+        )
+        self.assertContains(
+            task_form,
+            f'href="{reverse("tree_detail", args=[self.tree.pk])}"',
+        )
+
+        health_response = self.client.post(
+            reverse("add_health_log", args=[self.tree.pk]),
+            {
+                "date": "2025-02-01",
+                "health_status": "Healthy",
+                "notes": "New leaves are growing.",
+            },
+        )
+        task_response = self.client.post(
+            reverse("add_task", args=[self.tree.pk]),
+            {
+                "task_type": "Watering",
+                "scheduled_date": "2025-02-02",
+            },
+        )
+
+        self.assertRedirects(health_response, reverse("tree_detail", args=[self.tree.pk]))
+        self.assertRedirects(task_response, reverse("tree_detail", args=[self.tree.pk]))
+        self.assertEqual(self.tree.health_logs.count(), 1)
+        self.assertEqual(self.tree.tasks.count(), 1)
+
+    def test_non_owner_cannot_manage_tree_health_tasks_or_death_status(self):
+        task = self.tree.tasks.create(task_type="Watering", scheduled_date=date(2025, 2, 2))
+        self.client.force_login(self.member)
+
+        self.assertEqual(
+            self.client.post(reverse("add_health_log", args=[self.tree.pk])).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(reverse("add_task", args=[self.tree.pk])).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(reverse("mark_task_completed", args=[task.pk])).status_code,
+            404,
+        )
+        death_response = self.client.post(
+            reverse("tree_detail", args=[self.tree.pk]),
+            {"form_type": "mark_dead", "death_reason": "Still alive"},
+        )
+        self.assertEqual(death_response.status_code, 403)
+        self.tree.refresh_from_db()
+        self.assertFalse(self.tree.is_dead)
+        task.refresh_from_db()
+        self.assertFalse(task.completed)
+
+    def test_manage_controls_are_only_shown_to_the_tree_owner(self):
+        self.tree.tasks.create(task_type="Watering", scheduled_date=date(2025, 2, 2))
+        owner_page = self.client.get(reverse("tree_detail", args=[self.tree.pk]))
+        self.assertContains(owner_page, "Add health update")
+        self.assertContains(owner_page, "Add scheduled task")
+        self.assertContains(owner_page, "Mark as dead")
+        self.assertContains(owner_page, "Mark done")
+
+        self.client.force_login(self.member)
+        public_page = self.client.get(reverse("tree_detail", args=[self.tree.pk]))
+        self.assertEqual(public_page.status_code, 200)
+        self.assertNotContains(public_page, "Add health update")
+        self.assertNotContains(public_page, "Add scheduled task")
+        self.assertNotContains(public_page, "Mark as dead")
+        self.assertNotContains(public_page, "Mark done")
+
+    def test_owner_task_completion_requires_post_and_persists(self):
+        task = self.tree.tasks.create(task_type="Watering", scheduled_date=date(2025, 2, 2))
+        url = reverse("mark_task_completed", args=[task.pk])
+
+        self.assertEqual(self.client.get(url).status_code, 405)
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["completed"])
+        task.refresh_from_db()
+        self.assertTrue(task.completed)
+
+    def test_owner_cannot_mark_tree_dead_without_reason(self):
+        response = self.client.post(
+            reverse("tree_detail", args=[self.tree.pk]),
+            {"form_type": "mark_dead", "death_reason": "   "},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.tree.refresh_from_db()
+        self.assertFalse(self.tree.is_dead)
 
 
 class ImpactReactionTests(TestCase):
@@ -201,6 +634,42 @@ class ImpactReactionTests(TestCase):
         self.assertContains(response, 'data-tree-status="unknown"')
         self.assertNotContains(response, '👍 Like')
 
+    def test_feed_bounds_prefetched_activity_but_keeps_total_counts(self):
+        for number in range(6):
+            user = User.objects.create_user(
+                username=f"reaction-member-{number}",
+                password="test-password",
+            )
+            for reaction_type in ("care", "inspiring", "insight"):
+                Reaction.objects.create(
+                    tree=self.tree,
+                    user=user,
+                    reaction=reaction_type,
+                )
+        for number in range(8):
+            Comment.objects.create(
+                tree=self.tree,
+                user=self.owner,
+                text=f"Community note {number}",
+            )
+
+        response = self.client.get(reverse("tree_list"))
+
+        self.assertEqual(response.status_code, 200)
+        tree = next(item for item in response.context["trees"] if item.pk == self.tree.pk)
+        self.assertEqual(tree.reaction_counts["care"], 6)
+        self.assertEqual(tree.reaction_counts["inspiring"], 6)
+        self.assertEqual(tree.comment_count, 8)
+        self.assertEqual(len(tree.latest_reactions), 5)
+        self.assertEqual(len(tree.feed_comments), 3)
+        self.assertContains(
+            response,
+            "<h3>Community notes <span>(8)</span></h3>",
+            html=True,
+        )
+        self.assertContains(response, "Community note 7")
+        self.assertNotContains(response, "Community note 0")
+
     def test_inspiring_reactions_boost_posts_in_feed_order(self):
         another_tree = Tree.objects.create(
             user=self.owner,
@@ -231,7 +700,7 @@ class ImpactReactionTests(TestCase):
 
         self.assertRedirects(response, reverse('profile'))
         self.assertEqual(UserImpactScore.objects.get(user=self.actor).trees_planted, 1)
-        self.assertContains(self.client.get(reverse('profile')), 'Pledge queue')
+        self.assertContains(self.client.get(reverse('impact_settings')), 'Planting pledges')
 
     def test_deleting_tree_recalculates_reactors_impact_scores(self):
         reaction = Reaction.objects.create(user=self.actor, tree=self.tree, reaction='help')
@@ -527,6 +996,34 @@ class CommunityCoreTests(TestCase):
             Notification.objects.filter(user=target, notification_type="follow").count(), 1
         )
 
+    def test_follow_desired_state_is_idempotent_and_returns_both_counts(self):
+        follower = self.make_user("idempotent-follower")
+        target = self.make_user("idempotent-target")
+        self.client.force_login(follower)
+        url = reverse("toggle_follow", args=[target.username])
+
+        first_follow = self.client.post(url, {"following": "true"})
+        repeated_follow = self.client.post(url, {"following": "true"})
+        followed_relationship_count = UserFollow.objects.count()
+        first_unfollow = self.client.post(url, {"following": "false"})
+        repeated_unfollow = self.client.post(url, {"following": "false"})
+
+        self.assertEqual(first_follow.status_code, 200)
+        self.assertEqual(first_follow.json()["follower_count"], 1)
+        self.assertEqual(first_follow.json()["following_count"], 1)
+        self.assertTrue(repeated_follow.json()["following"])
+        self.assertEqual(repeated_follow.json()["follower_count"], 1)
+        self.assertEqual(followed_relationship_count, 1)
+        self.assertEqual(UserFollow.objects.count(), 0)
+        self.assertFalse(first_unfollow.json()["following"])
+        self.assertFalse(repeated_unfollow.json()["following"])
+        self.assertEqual(
+            Notification.objects.filter(
+                user=target, notification_type="follow"
+            ).count(),
+            1,
+        )
+
     def test_follow_rejects_self_follow(self):
         user = self.make_user("solo-gardener")
         self.client.force_login(user)
@@ -535,6 +1032,26 @@ class CommunityCoreTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertFalse(UserFollow.objects.exists())
+
+    def test_logged_out_follow_returns_json_401_and_profile_login_sheet(self):
+        target = self.make_user("public-follow-target")
+        url = reverse("toggle_follow", args=[target.username])
+
+        response = self.client.post(url, HTTP_ACCEPT="application/json")
+        profile = self.client.get(reverse("user_profile", args=[target.username]))
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()["login_required"], True)
+        self.assertEqual(response["Content-Type"], "application/json")
+        self.assertContains(profile, "follow-login-sheet")
+        self.assertContains(profile, "Log in to follow this grower")
+        self.assertContains(profile, "next=")
+
+        self.client.cookies["django_language"] = "bn"
+        bangla_profile = self.client.get(
+            reverse("user_profile", args=[target.username])
+        )
+        self.assertContains(bangla_profile, "এই বাগানপ্রেমীকে অনুসরণ করতে লগ ইন করুন")
 
     def test_follow_button_has_csrf_token_for_ajax_request(self):
         follower = self.make_user("csrf-follower")
@@ -585,8 +1102,12 @@ class CommunityCoreTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/javascript")
         self.assertTrue(response["Cache-Control"].startswith("max-age=0"))
-        self.assertContains(response, 'const CACHE_NAME = "tree-garden-v4"')
-        self.assertContains(response, '"/static/trees/footer.css"')
+        self.assertContains(response, 'const CACHE_NAME = "tree-garden-v11"')
+        self.assertContains(response, '"/static/trees/bootstrap.min.css?v=2"')
+        self.assertContains(response, '"/static/trees/footer.css?v=7"')
+        self.assertContains(response, '"/static/trees/custom-overrides.css?v=8"')
+        self.assertContains(response, '"/static/trees/page-navigation.js?v=1"')
+        self.assertContains(response, '"/static/trees/navigation.css?v=1"')
 
     def test_offline_page_cache_opt_in_is_limited_to_anonymous_requests(self):
         anonymous = self.client.get(reverse("tree_list"))
@@ -596,6 +1117,26 @@ class CommunityCoreTests(TestCase):
 
         self.assertEqual(anonymous["X-Public-Offline-Cacheable"], "true")
         self.assertNotIn("X-Public-Offline-Cacheable", authenticated)
+
+
+class SectionPerformanceTests(TestCase):
+    def test_recent_challenge_counts_are_annotated(self):
+        challenge = DailyChallenge.objects.create(
+            date=timezone.localdate() - timedelta(days=1),
+            title="Counted challenge",
+            description="A recent challenge",
+            challenge_type="daily",
+        )
+        for username in ("challenge-grower-a", "challenge-grower-b"):
+            user = User.objects.create_user(username=username)
+            ChallengeParticipation.objects.create(challenge=challenge, user=user)
+
+        response = self.client.get(reverse("daily_challenges"))
+
+        recent = next(
+            item for item in response.context["recent_challenges"] if item.pk == challenge.pk
+        )
+        self.assertEqual(recent.participant_count, 2)
 
 
 class EngagementEngineTests(TestCase):
@@ -766,6 +1307,8 @@ class EngagementEngineTests(TestCase):
     def test_post_media_and_hashtags_are_saved_and_searchable(self):
         media_directory = tempfile.TemporaryDirectory()
         self.addCleanup(media_directory.cleanup)
+        image_buffer = BytesIO()
+        Image.new("RGB", (16, 16), "green").save(image_buffer, format="JPEG")
         with override_settings(MEDIA_ROOT=media_directory.name):
             self.client.force_login(self.user)
             response = self.client.post(
@@ -777,7 +1320,9 @@ class EngagementEngineTests(TestCase):
                     "caption": "Growing together #NativeTrees",
                     "extra_images": [
                         SimpleUploadedFile(
-                            "leaf.jpg", b"image-data", content_type="image/jpeg"
+                            "leaf.jpg",
+                            image_buffer.getvalue(),
+                            content_type="image/jpeg",
                         )
                     ],
                 },
@@ -813,3 +1358,147 @@ class EngagementEngineTests(TestCase):
         self.assertEqual(authorized.status_code, 200)
         self.assertTrue(authorized.json()["success"])
         run_job.assert_called_once_with()
+
+
+class SEOAndShareMetadataTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username="seo-grower", password="test-password")
+        self.tree = Tree.objects.create(
+            user=self.owner,
+            name="Rain tree",
+            species="Samanea saman",
+            caption="A shade tree planted beside the school.",
+            location="Dhaka",
+            date_planted=date(2025, 6, 1),
+            publication_status="published",
+            moderation_status="visible",
+        )
+
+    def test_home_has_localized_metadata_and_organization_json_ld(self):
+        response = self.client.get(reverse("home"), {"lang": "en"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<meta name="description"')
+        self.assertContains(response, '<meta property="og:type" content="website">')
+        self.assertContains(response, '<meta name="twitter:card" content="summary_large_image">')
+        self.assertContains(response, '<link rel="canonical"')
+        self.assertContains(response, 'hreflang="en"')
+        self.assertContains(response, 'hreflang="bn"')
+        self.assertContains(response, '"@type": "Organization"')
+        self.assertGreaterEqual(len(response.context["seo"]["description"]), 120)
+        self.assertLessEqual(len(response.context["seo"]["description"]), 155)
+
+        bangla = self.client.get(reverse("home"), {"lang": "bn"})
+        self.assertEqual(bangla.context["seo"]["locale"], "bn_BD")
+        self.assertIn("গাছ লাগান", bangla.context["seo"]["description"])
+        self.assertGreaterEqual(len(bangla.context["seo"]["description"]), 120)
+        self.assertLessEqual(len(bangla.context["seo"]["description"]), 155)
+
+    def test_published_tree_story_is_public_but_private_care_data_is_not(self):
+        source = BytesIO()
+        Image.new("RGB", (48, 48), "#dc2626").save(source, format="PNG")
+        self.tree.image.save(
+            "seo-share.png",
+            ContentFile(source.getvalue()),
+            save=True,
+        )
+        self.addCleanup(self.tree.image.delete, save=False)
+        self.tree.health_logs.create(
+            date=date(2025, 6, 2),
+            health_status="Healthy",
+            notes="Private watering notes",
+        )
+        self.tree.tasks.create(
+            task_type="Watering",
+            scheduled_date=date(2025, 6, 3),
+        )
+        response = self.client.get(reverse("tree_detail", args=[self.tree.pk]), {"lang": "en"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "A shade tree planted beside the school.")
+        self.assertNotContains(response, "Private watering notes")
+        self.assertNotContains(response, "Watering")
+        self.assertNotContains(response, 'name="comment_text"')
+        self.assertContains(response, '<meta property="og:type" content="article">')
+        self.assertContains(response, '"@type": "Article"')
+        self.assertIn("share/tree/", response.context["seo"]["image"])
+        comment_response = self.client.post(
+            reverse("tree_detail", args=[self.tree.pk]),
+            {"form_type": "comment", "comment_text": "A public comment"},
+        )
+        self.assertEqual(comment_response.status_code, 302)
+        self.assertTrue(comment_response["Location"].startswith(reverse("login")))
+        self.assertEqual(self.tree.comments.count(), 0)
+
+        image_url = urlsplit(response.context["seo"]["image"])
+        image_response = self.client.get(f"{image_url.path}?{image_url.query}")
+        self.assertEqual(image_response.status_code, 200)
+        self.assertEqual(image_response["Content-Type"], "image/png")
+        self.assertEqual(image_response["X-Robots-Tag"], "noindex, nofollow")
+        with Image.open(BytesIO(image_response.content)) as card:
+            self.assertEqual(card.size, (1200, 630))
+            self.assertEqual(card.getpixel((20, 20)), (220, 38, 38))
+        bangla_image = self.client.get(
+            f"{image_url.path}?{image_url.query}&lang=bn"
+        )
+        self.assertNotEqual(image_response.content, bangla_image.content)
+
+        self.tree.moderation_status = "hidden"
+        self.tree.save(update_fields=["moderation_status"])
+        self.assertEqual(
+            self.client.get(reverse("tree_detail", args=[self.tree.pk])).status_code,
+            404,
+        )
+
+    def test_profile_share_card_and_public_sitemap(self):
+        profile_response = self.client.get(
+            reverse("user_profile", args=[self.owner.username]),
+            {"lang": "en"},
+        )
+        self.assertEqual(profile_response.status_code, 200)
+        self.assertIn("share/profile/", profile_response.context["seo"]["image"])
+        profile_image_url = urlsplit(profile_response.context["seo"]["image"])
+        image_response = self.client.get(
+            f"{profile_image_url.path}?{profile_image_url.query}"
+        )
+        self.assertEqual(image_response.status_code, 200)
+        with Image.open(BytesIO(image_response.content)) as card:
+            self.assertEqual(card.size, (1200, 630))
+
+        sitemap = self.client.get(reverse("sitemap"))
+        self.assertEqual(sitemap.status_code, 200)
+        self.assertContains(sitemap, f"/{self.tree.pk}/?lang=en")
+        self.assertContains(sitemap, f"/u/{self.owner.username}/?lang=en")
+        self.assertNotContains(sitemap, "/settings/")
+
+        robots = self.client.get(reverse("robots_txt"))
+        self.assertEqual(robots.status_code, 200)
+        self.assertContains(robots, f"Sitemap: {settings.CANOPY_SITE_URL}/sitemap.xml")
+        self.assertContains(robots, "Disallow: /settings/")
+
+    def test_favicon_and_manifest_reference_real_png_icons(self):
+        icon_directory = Path(settings.BASE_DIR) / "trees" / "static" / "trees" / "icons"
+        for filename, dimensions in (
+            ("icon-32.png", (32, 32)),
+            ("apple-touch-icon.png", (180, 180)),
+            ("icon-192.png", (192, 192)),
+            ("icon-512.png", (512, 512)),
+            ("canopy-social.png", (1200, 630)),
+        ):
+            with Image.open(icon_directory / filename) as icon:
+                self.assertEqual(icon.size, dimensions)
+        from .social_cards import _font
+
+        self.assertIsNotNone(_font(24).getmask("বাংলা").getbbox())
+        manifest = (icon_directory.parent / "manifest.webmanifest").read_text(encoding="utf-8")
+        self.assertIn("icon-192.png", manifest)
+        self.assertIn("icon-512.png", manifest)
+
+    def test_authentication_and_logged_in_pages_are_not_indexable(self):
+        login_page = self.client.get(reverse("login"))
+        self.assertContains(login_page, '<meta name="robots" content="noindex,nofollow">')
+
+        self.client.force_login(self.owner)
+        settings_page = self.client.get(reverse("settings"))
+        self.assertEqual(settings_page.status_code, 200)
+        self.assertContains(settings_page, '<meta name="robots" content="noindex,nofollow">')

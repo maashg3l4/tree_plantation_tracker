@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.sitemaps",
     'trees',
     "grove",
     "grove_market",
@@ -50,6 +51,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "trees.middleware.QueryLanguageMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -152,6 +154,9 @@ AUTH_PASSWORD_VALIDATORS = [
 LANGUAGE_CODE = "en-us"
 LANGUAGES = [("en", "English"), ("bn", "বাংলা")]
 LOCALE_PATHS = [BASE_DIR / "locale"]
+CANOPY_SITE_URL = os.environ.get(
+    "CANOPY_SITE_URL", "https://tree-plantation-tracker-new.vercel.app"
+).rstrip("/")
 CANOPY_FOOTER_URLS = {
     "facebook": os.environ.get("CANOPY_FACEBOOK_URL", ""),
     "instagram": os.environ.get("CANOPY_INSTAGRAM_URL", ""),
@@ -207,19 +212,24 @@ if os.environ.get("AWS_STORAGE_BUCKET_NAME"):
         raise RuntimeError(
             "S3-compatible media storage requires bucket, endpoint, access key, and secret key."
         )
+    from trees.storage import use_supabase_direct_storage_endpoint
+
     STORAGES["default"] = {
-        "BACKEND": "storages.backends.s3.S3Storage",
+        "BACKEND": "trees.storage.UniqueUploadS3Storage",
         "OPTIONS": {
             "bucket_name": os.environ["AWS_STORAGE_BUCKET_NAME"],
-            "endpoint_url": os.environ["AWS_S3_ENDPOINT_URL"],
+            "endpoint_url": use_supabase_direct_storage_endpoint(
+                os.environ["AWS_S3_ENDPOINT_URL"]
+            ),
             "region_name": os.environ.get("AWS_S3_REGION_NAME", "auto"),
             "access_key": os.environ["AWS_ACCESS_KEY_ID"],
             "secret_key": os.environ["AWS_SECRET_ACCESS_KEY"],
-            "default_acl": "private",
+            # Supabase Storage controls privacy at the bucket level and rejects S3 ACL headers.
+            "default_acl": None,
             "querystring_auth": True,
-            "file_overwrite": False,
+            "file_overwrite": True,
             "addressing_style": "path",
-            },
+        },
     }
 
 PLANTNET_API_KEY = os.environ.get("PLANTNET_API_KEY", "")

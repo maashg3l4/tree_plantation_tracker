@@ -1,4 +1,4 @@
-/* Custom overrides for Bootstrap theme - dark green and animated text */
+/* Custom overrides for Bootstrap's legacy form controls. */
 :root {
   --bs-green: #145a32 !important; /* dark green */
   --bs-success: #145a32 !important;
@@ -19,26 +19,18 @@
   color: #fff !important;
 }
 
-/* Animated text styles */
-@keyframes animated-gradient {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
 .animated-text {
-  background: linear-gradient(270deg, #32fbe2, #145a32, #ea39b8, #32fbe2);
-  background-size: 600% 600%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: animated-gradient 4s ease-in-out infinite;
+  color: var(--text, #17251c);
+}
+.dark .animated-text {
+  color: var(--text, #e8f0e9);
 }
 @keyframes fadeInUp {
-  0% { opacity: 0; transform: translateY(30px); }
-  100% { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .fade-in-up {
-  animation: fadeInUp 1.2s cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: fadeInUp .35s ease-out both;
 }
 
 body {
@@ -46,6 +38,15 @@ body {
   background: #f8f9fa;
 }
 
+body, body * {
+  text-shadow: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-in-up {
+    animation: none;
+  }
+}
 .container {
   max-width: 700px;
   margin: 0 auto;
@@ -78,5 +79,93 @@ body {
   .card {
     margin-left: 0;
     margin-right: 0;
+  }
+}
+
+.profile-follow-actions {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+}
+
+.profile-following-count {
+  margin: 0;
+  color: var(--text-muted, #526157);
+  font-size: 0.8rem;
+}
+
+.follow-button.is-loading {
+  cursor: progress;
+  opacity: 0.72;
+}
+
+.follow-button:focus-visible,
+[data-login-sheet-open]:focus-visible,
+.follow-login-sheet :focus-visible {
+  outline: 3px solid #22c55e;
+  outline-offset: 3px;
+}
+
+.follow-login-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: min(80vh, 32rem);
+  margin: 0;
+  padding: 2rem 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+  overflow: auto;
+  color: var(--text, #17251c);
+  background: var(--surface, #fff);
+  border: 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  box-shadow: 0 -12px 40px rgb(15 23 42 / 18%);
+  animation: follow-sheet-in 180ms ease-out both;
+}
+
+.follow-login-sheet::backdrop {
+  background: rgb(15 23 42 / 48%);
+  backdrop-filter: blur(2px);
+}
+
+.follow-login-sheet h2 {
+  margin: 0.4rem 2rem 0.6rem 0;
+}
+
+.follow-login-sheet p {
+  color: var(--text-muted, #526157);
+}
+
+.follow-login-close {
+  position: absolute;
+  top: 0.8rem;
+  right: 1rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  font-size: 1.75rem;
+}
+
+@keyframes follow-sheet-in {
+  from { opacity: 0; translate: 0 1rem; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (min-width: 640px) {
+  .follow-login-sheet {
+    inset: 50% auto auto 50%;
+    width: min(28rem, calc(100vw - 2rem));
+    padding: 2rem;
+    border-radius: 1.25rem;
+    transform: translate(-50%, -50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .follow-login-sheet {
+    animation: none;
   }
 }

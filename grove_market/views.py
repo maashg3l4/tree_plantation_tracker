@@ -1,9 +1,11 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 
 from grove.permissions import can_manage
+from trees.seo import build_seo
 from .forms import MarketplaceListingForm
 from .models import MarketplaceListing
 
@@ -18,10 +20,24 @@ def listings(request):
     region = request.GET.get("region", "").strip()[:120]
     if region:
         queryset = queryset.filter(region__icontains=region)
+    listings_page = Paginator(queryset, 12).get_page(request.GET.get("page"))
     return render(
         request,
         "grove_market/listings.html",
-        {"listings": queryset, "listing_type": listing_type, "region": region},
+        {
+            "listings": listings_page,
+            "page_obj": listings_page,
+            "listing_type": listing_type,
+            "region": region,
+            "seo": build_seo(
+                request,
+                title="Grove marketplace | Canopy",
+                description=(
+                    "Discover plants, supplies, products, and services from local growing "
+                    "businesses in Canopy’s Bangladesh-focused marketplace, and connect with growers."
+                ),
+            ),
+        },
     )
 
 

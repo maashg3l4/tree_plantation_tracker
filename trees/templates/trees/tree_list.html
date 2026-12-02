@@ -19,7 +19,7 @@
             <article class="tree-card" id="tree-card-{{ tree.id }}">
                 <header class="tree-card-header">
                     {% if tree.profile_picture %}
-                        <img src="{{ tree.profile_picture.url }}" class="tree-avatar" alt="">
+                        <img src="{{ tree.profile_picture.url }}" class="tree-avatar" alt="" width="45" height="45" loading="lazy" decoding="async">
                     {% else %}
                         <span class="tree-avatar tree-avatar-fallback" aria-hidden="true">{{ tree.user.username|first|upper }}</span>
                     {% endif %}
@@ -38,9 +38,9 @@
                     <h2><a href="{% url 'tree_detail' tree.id %}">{{ tree.name }}{% if tree.species %}<span> · {{ tree.species }}</span>{% endif %}</a></h2>
                     {% if tree.caption %}<p class="tree-caption">{{ tree.caption|linebreaksbr }}</p>{% endif %}
                     {% if tree.image %}
-                        <img src="{{ tree.image.url }}" class="tree-photo" alt="A {{ tree.species|default:'tree' }} named {{ tree.name }}" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}" decoding="async"{% if forloop.first %} fetchpriority="high"{% endif %}>
+                        <img src="{{ tree.image.url }}" class="tree-photo" alt="A {{ tree.species|default:'tree' }} named {{ tree.name }}" width="1200" height="900" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}" decoding="async"{% if forloop.first %} fetchpriority="high"{% endif %}>
                     {% endif %}
-                    {% for media in tree.media.all %}{% if media.media_type == "video" %}<video class="tree-photo" controls preload="metadata"><source src="{{ media.file.url }}"></video>{% else %}<img src="{{ media.file.url }}" class="tree-photo" loading="lazy" decoding="async" alt="More of {{ tree.name }}">{% endif %}{% endfor %}
+                    {% for media in tree.media.all %}{% if media.media_type == "video" %}<video class="tree-photo" controls preload="metadata"><source src="{{ media.file.url }}"></video>{% else %}<img src="{{ media.file.url }}" class="tree-photo" width="1200" height="900" loading="lazy" decoding="async" alt="More of {{ tree.name }}">{% endif %}{% endfor %}
                     {% if tree.hashtags.all %}<p class="tree-hashtags">{% for hashtag in tree.hashtags.all %}<a href="{% url 'search' %}?q=%23{{ hashtag.tag|urlencode }}">#{{ hashtag.tag }}</a> {% endfor %}</p>{% endif %}
                     <dl class="tree-facts">
                         <div><dt>Location</dt><dd>
@@ -55,7 +55,7 @@
                     {% include "trees/partials/tree_health_chip.html" with tree=tree user=user %}
                     {% include "trees/partials/impact_reaction_bar.html" with tree=tree impact_reaction_types=impact_reaction_types user=user %}
                     <section class="tree-comments">
-                        <h3>Community notes <span>({{ tree.comments.all|length }})</span></h3>
+                        <h3>Community notes <span>({{ tree.comment_count }})</span></h3>
                         {% if user.is_authenticated %}
                             <form
                                 class="comment-form"
@@ -74,7 +74,7 @@
                             </form>
                         {% endif %}
                         <ul class="tree-comment-list" id="tree-comments-{{ tree.id }}">
-                            {% for comment in tree.comments.all %}
+                            {% for comment in tree.feed_comments %}
                                 <li class="tree-comment">
                                     <span class="tree-comment-author">{{ comment.user.username }}</span>
                                     <span>{{ comment.text }}</span>

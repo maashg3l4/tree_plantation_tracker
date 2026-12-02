@@ -2,10 +2,21 @@ from django.urls import path
 from django.contrib.auth import views as auth_views
 from . import views
 from . import views_additional
+from . import seo_views
 
 urlpatterns = [
     path('api/status/', views.system_status, name='system_status'),
     path('api/newsletter/subscribe/', views.newsletter_subscribe, name='newsletter_subscribe'),
+    path(
+        'share/tree/<int:pk>.png',
+        seo_views.tree_share_image,
+        name='tree_share_image',
+    ),
+    path(
+        'share/profile/<str:username>.png',
+        seo_views.profile_share_image,
+        name='profile_share_image',
+    ),
     path(
         'newsletter/unsubscribe/<uuid:token>/',
         views.newsletter_unsubscribe,
@@ -27,12 +38,15 @@ urlpatterns = [
     ),
     path('offline/', views.offline_page, name='offline'),
     path('settings/', views.profile_view, name='settings'),
-    path('settings/profile/', views.profile_view, name='profile_settings'),
-    path('settings/account/', views.profile_view, name='account_settings'),
+    path('settings/profile/', views.profile_view, {'section': 'profile'}, name='profile_settings'),
+    path('settings/account/', views.profile_view, {'section': 'account'}, name='account_settings'),
     path('settings/notifications/', views.notification_center, name='notification_settings'),
-    path('settings/language/', views.profile_view, name='language_settings'),
-    path('settings/privacy/', views.profile_view, name='privacy_settings'),
-    path('settings/security/', views.profile_view, name='security_settings'),
+    path('settings/language/', views.profile_view, {'section': 'account'}, name='language_settings'),
+    path('settings/privacy/', views.profile_view, {'section': 'privacy'}, name='privacy_settings'),
+    path('settings/security/', views.profile_view, {'section': 'security'}, name='security_settings'),
+    path('settings/appearance/', views.profile_view, {'section': 'appearance'}, name='appearance_settings'),
+    path('settings/impact/', views.profile_view, {'section': 'impact'}, name='impact_settings'),
+    path('settings/actions/', views.profile_view, {'section': 'actions'}, name='account_actions'),
     path('signup/', views.signup_step1, name='signup_step1'),
     path('signup/create/', views.signup_step2, name='signup_step2'),
     path('onboarding/', views.onboarding, name='onboarding'),

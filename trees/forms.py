@@ -3,6 +3,8 @@ from django.utils import timezone
 from django.core.exceptions import ValidationError
 from .models import Tree, HealthLog, Task
 from .location_data import COUNTRIES
+from .form_styling import StyledFormMixin
+from .image_optimization import optimize_image_upload
 
 
 class MultipleFileInput(forms.ClearableFileInput):
@@ -16,12 +18,31 @@ class MultipleFileField(forms.FileField):
         if not data:
             return []
         files = data if isinstance(data, (list, tuple)) else [data]
-        return [super().clean(upload, initial) for upload in files]
+        clean_file = super().clean
+        return [clean_file(upload, initial) for upload in files]
 
 
-class TreeForm(forms.ModelForm):
-    latitude = forms.FloatField(widget=forms.HiddenInput(), required=False)
-    longitude = forms.FloatField(widget=forms.HiddenInput(), required=False)
+class TreeForm(StyledFormMixin, forms.ModelForm):
+    latitude = forms.FloatField(
+        required=False,
+        widget=forms.NumberInput(attrs={
+            "step": "any",
+            "min": "-90",
+            "max": "90",
+            "inputmode": "decimal",
+            "autocomplete": "off",
+        }),
+    )
+    longitude = forms.FloatField(
+        required=False,
+        widget=forms.NumberInput(attrs={
+            "step": "any",
+            "min": "-180",
+            "max": "180",
+            "inputmode": "decimal",
+            "autocomplete": "off",
+        }),
+    )
     species = forms.CharField(required=False, widget=forms.TextInput(attrs={'id': 'id_species'}))
     extra_images = MultipleFileField(required=False)
     video = forms.FileField(required=False)
@@ -52,12 +73,17 @@ class TreeForm(forms.ModelForm):
         images = self.cleaned_data.get("extra_images", [])
         if len(images) > 9:
             raise ValidationError("Add up to 9 extra photos; the cover photo counts as one.")
+        optimized_images = []
         for image in images:
             if image.size > 10 * 1024 * 1024 or image.content_type not in {
                 "image/jpeg", "image/png", "image/webp"
             }:
                 raise ValidationError("Extra photos must be JPEG, PNG, or WebP and 10 MB or smaller.")
-        return images
+            optimized_images.append(optimize_image_upload(image, max_edge=1600))
+        return optimized_images
+
+    def clean_image(self):
+        return optimize_image_upload(self.cleaned_data.get("image"), max_edge=1600)
 
     def clean_video(self):
         video = self.cleaned_data.get("video")
@@ -80,7 +106,7 @@ class TreeForm(forms.ModelForm):
             self.add_error("scheduled_publish_at", "Choose a future publication time.")
         return cleaned
 
-class HealthLogForm(forms.ModelForm):
+class HealthLogForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = HealthLog
         fields = ['date', 'health_status', 'notes', 'is_dead', 'death_reason']
@@ -89,7 +115,7 @@ class HealthLogForm(forms.ModelForm):
             'death_reason': forms.Textarea(attrs={'rows': 2}),
         }
 
-class TaskForm(forms.ModelForm):
+class TaskForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = Task
         fields = ['task_type', 'scheduled_date', 'completed']
