@@ -8,8 +8,8 @@ from urllib.parse import parse_qs, unquote, urlparse
 def _normalize_database_url(value):
     """Remove IPv6-style brackets accidentally placed around DNS pooler hosts."""
     return re.sub(
-        r"@\x5B([A-Za-z0-9.-]+)\x5D(?=:\d+(?:[/?#]|$)|[/?#]|$)",
-        r"@\1",
+        r"\x5B([A-Za-z0-9.-]+)\x5D(?=:\d+(?:[/?#]|$)|[/?#]|$)",
+        r"\1",
         value.strip(),
         count=1,
     )
