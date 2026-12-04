@@ -1,16 +1,8 @@
 import os
-import re
 
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-
-def _normalize_database_url(value):
-    """Normalize the Supabase pooler hostname if it was copied with IPv6 brackets."""
-    value = value.strip()
-    if ".pooler.supabase.com" in value:
-        value = value.replace("[aws-1-ap-south-1.pooler.supabase.com]", "aws-1-ap-south-1.pooler.supabase.com")
-    return value
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -116,7 +108,7 @@ WSGI_APPLICATION = "tracker.wsgi.application"
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 
 if os.environ.get("DATABASE_URL"):
-    database_url = urlparse(_normalize_database_url(os.environ["DATABASE_URL"]))
+    database_url = urlparse(os.environ["DATABASE_URL"].replace("[", "").replace("]", ""))
     if database_url.scheme not in {"postgres", "postgresql"}:
         raise RuntimeError("DATABASE_URL must use the PostgreSQL protocol.")
     database_options = parse_qs(database_url.query)
