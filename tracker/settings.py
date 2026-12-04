@@ -1,7 +1,42 @@
+import ipaddress
 import os
 
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
+
+
+def _normalize_database_url(value):
+    """Repair DNS hostnames mistakenly wrapped in IPv6 brackets.
+
+    Supabase pooler examples sometimes get copied as
+    [aws-1-region.pooler.supabase.com]. Brackets are only valid for IPv6
+    literals in a PostgreSQL URL; remove them for ordinary DNS hostnames.
+    """
+    value = value.strip()
+    scheme_end = value.find("://")
+    if scheme_end < 0:
+        return value
+
+    authority_start = scheme_end + 3
+    authority_end = len(value)
+    for delimiter in ("/", "?", "#"):
+        position = value.find(delimiter, authority_start)
+        if position >= 0:
+            authority_end = min(authority_end, position)
+
+    authority = value[authority_start:authority_end]
+    userinfo, separator, host_port = authority.rpartition("@")
+    if host_port.startswith("["):
+        closing_bracket = host_port.find("]")
+        if closing_bracket > 1:
+            bracketed_host = host_port[1:closing_bracket]
+            try:
+                ipaddress.ip_address(bracketed_host)
+            except ValueError:
+                host_port = bracketed_host + host_port[closing_bracket + 1 :]
+                authority = (userinfo + separator if separator else "") + host_port
+                value = value[:authority_start] + authority + value[authority_end:]
+    return value
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -107,7 +142,7 @@ WSGI_APPLICATION = "tracker.wsgi.application"
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 
 if os.environ.get("DATABASE_URL"):
-    database_url = urlparse(os.environ["DATABASE_URL"])
+    database_url = urlparse(_normalize_database_url(os.environ["DATABASE_URL"]))
     if database_url.scheme not in {"postgres", "postgresql"}:
         raise RuntimeError("DATABASE_URL must use the PostgreSQL protocol.")
     database_options = parse_qs(database_url.query)
