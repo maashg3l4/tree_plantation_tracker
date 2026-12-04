@@ -6,12 +6,11 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 
 def _normalize_database_url(value):
-    """Remove brackets around DNS names while preserving valid IPv6 literals."""
-    return re.sub(
-        r"\[([A-Za-z0-9.-]+\.[A-Za-z]{2,})\]",
-        r"\1",
-        value.strip(),
-    )
+    """Normalize the Supabase pooler hostname if it was copied with IPv6 brackets."""
+    value = value.strip()
+    if ".pooler.supabase.com" in value:
+        value = value.replace("[aws-1-ap-south-1.pooler.supabase.com]", "aws-1-ap-south-1.pooler.supabase.com")
+    return value
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
