@@ -112,11 +112,18 @@ if os.environ.get("DATABASE_URL"):
     if database_url.scheme not in {"postgres", "postgresql"}:
         raise RuntimeError("DATABASE_URL must use the PostgreSQL protocol.")
     database_options = parse_qs(database_url.query)
+    database_user = unquote(database_url.username or "")
+    if database_url.hostname and database_url.hostname.endswith(".pooler.supabase.com"):
+        storage_endpoint = urlparse(os.environ.get("AWS_S3_ENDPOINT_URL", ""))
+        storage_host = storage_endpoint.hostname or ""
+        project_ref = storage_host.removesuffix(".storage.supabase.co")
+        if database_user == "postgres" and project_ref and "." not in project_ref:
+            database_user = f"postgres.{project_ref}"
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
             "NAME": unquote(database_url.path.lstrip("/")),
-            "USER": unquote(database_url.username or ""),
+            "USER": database_user,
             "PASSWORD": unquote(database_url.password or ""),
             "HOST": database_url.hostname,
             "PORT": database_url.port or 5432,
