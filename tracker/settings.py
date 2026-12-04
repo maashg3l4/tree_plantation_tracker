@@ -6,12 +6,11 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 
 def _normalize_database_url(value):
-    """Remove IPv6-style brackets accidentally placed around DNS pooler hosts."""
+    """Remove brackets around DNS names while preserving valid IPv6 literals."""
     return re.sub(
-        r"\x5B([A-Za-z0-9.-]+)\x5D(?=:\d+(?:[/?#]|$)|[/?#]|$)",
+        r"\[([A-Za-z0-9.-]+\.[A-Za-z]{2,})\]",
         r"\1",
         value.strip(),
-        count=1,
     )
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
