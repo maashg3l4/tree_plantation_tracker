@@ -661,6 +661,46 @@ class TreeComposerTests(TestCase):
         self.assertEqual(detail.status_code, 200)
         self.assertContains(detail, "A tree planted for shade.")
 
+    def test_cover_and_extra_images_are_saved_and_rendered(self):
+        with tempfile.TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            cover_buffer = BytesIO()
+            Image.new("RGB", (640, 480), "forestgreen").save(cover_buffer, format="PNG")
+            cover = SimpleUploadedFile(
+                "cover.png", cover_buffer.getvalue(), content_type="image/png"
+            )
+
+            extra_buffer = BytesIO()
+            Image.new("RGB", (480, 320), "darkgreen").save(extra_buffer, format="PNG")
+            extra = SimpleUploadedFile(
+                "extra.png", extra_buffer.getvalue(), content_type="image/png"
+            )
+
+            response = self.client.post(
+                reverse("add_tree"),
+                {
+                    "name": "Image upload verification",
+                    "species": "Mango",
+                    "date_planted": "2025-01-01",
+                    "caption": "Checking the cover and gallery uploads.",
+                    "image": cover,
+                    "extra_images": [extra],
+                },
+            )
+
+            self.assertRedirects(response, reverse("tree_list"))
+            tree = Tree.objects.get(name="Image upload verification")
+            self.assertTrue(tree.image.name)
+            self.assertTrue(tree.image.storage.exists(tree.image.name))
+            self.assertEqual(tree.media.count(), 1)
+            media = tree.media.get()
+            self.assertEqual(media.media_type, "image")
+            self.assertTrue(media.file.storage.exists(media.file.name))
+
+            feed = self.client.get(reverse("tree_list"))
+            self.assertEqual(feed.status_code, 200)
+            self.assertContains(feed, tree.image.url)
+            self.assertContains(feed, media.file.url)
+
 
 class TreeOwnerActionTests(TestCase):
     def setUp(self):
